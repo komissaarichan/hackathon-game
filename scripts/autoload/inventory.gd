@@ -81,6 +81,7 @@ func use_at(index: int) -> String:
 				if item.sanity_amount > 0.0:
 					GameState.restore_sanity(item.sanity_amount)
 				remove_at(index)
+				Sfx.play("drink")
 				var parts: PackedStringArray = []
 				if item.heal_amount > 0:
 					parts.append("+%d к здоровью" % item.heal_amount)

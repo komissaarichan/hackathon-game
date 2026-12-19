@@ -47,5 +47,6 @@ func _on_body_entered(body: Node2D) -> void:
 		_active = true
 		_top.color = Color("#e8b85a")
 		GameState.set_checkpoint(global_position)
+		Sfx.play("checkpoint", 0.0)
 		Inventory.message.emit("Сэргэ: здесь ты вернёшься, если падёшь.")
 		activated.emit()

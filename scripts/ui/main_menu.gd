@@ -8,6 +8,8 @@ var _controls_panel: PanelContainer
 
 func _ready() -> void:
 	get_tree().paused = false
+	Sfx.music("music_forest", -15.0)
+	Sfx.ambience("amb_forest", -14.0)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var bg := TextureRect.new()
@@ -68,6 +70,8 @@ func _button(parent: Container, label: String, callback: Callable) -> Button:
 	b.text = label
 	b.custom_minimum_size = Vector2(320, 46)
 	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(func():
+		Sfx.play("ui_click", 0.0))
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b

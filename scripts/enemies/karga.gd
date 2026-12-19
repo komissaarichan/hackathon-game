@@ -142,6 +142,7 @@ func _rect(parent: Node, size: Vector2, pos: Vector2, color: Color) -> ColorRect
 func activate() -> void:
 	if state == State.IDLE:
 		state = State.CHASE
+		Sfx.play("boss_roar", 0.0)
 		health_changed.emit(hp, max_hp)
 
 
@@ -179,6 +180,7 @@ func _physics_process(delta: float) -> void:
 			_timer -= delta
 			if _timer <= 0.0:
 				_start(State.CLAW, 0.15)
+				Sfx.play("claw", 0.1)
 				_claw_hit()
 		State.CLAW:
 			velocity.x = facing * 60.0
@@ -196,6 +198,7 @@ func _physics_process(delta: float) -> void:
 		State.LEAP:
 			_timer -= delta
 			if _timer <= 0.0 and is_on_floor():
+				Sfx.play("shock", 0.05)
 				_shock_hit()
 				_leap_cd = 3.0 if is_enraged() else 4.5
 				_start(State.RECOVER, 0.9)
@@ -255,7 +258,10 @@ func take_hit(damage: int, from_dir: int) -> void:
 		return
 	if state == State.IDLE:
 		activate()
+	var was_enraged := is_enraged()
 	hp = maxi(hp - damage, 0)
+	if not was_enraged and is_enraged() and hp > 0:
+		Sfx.play("boss_roar", 0.0, 2.0)  # ярость на половине здоровья
 	_flash = 0.1
 	Fx.sparks(global_position + Vector2(0, -SIZE.y * 0.6), Color(0.85, 0.15, 0.2), 18)
 	health_changed.emit(hp, max_hp)
@@ -268,6 +274,8 @@ func take_hit(damage: int, from_dir: int) -> void:
 
 func _die() -> void:
 	state = State.DEAD
+	Sfx.play("boss_roar", 0.0)
+	Sfx.stop_music(2.5)
 	Fx.shake(12.0, 0.5)
 	Fx.hitstop(0.25)
 	collision_layer = 0

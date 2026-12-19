@@ -193,7 +193,12 @@ func _play(anim_name: String, delta: float) -> void:
 	var i := int(_anim_clock * float(data[1]))
 	# Удар не зацикливается: замах → удар → проводка → возврат.
 	i = mini(i, frames.size() - 1) if _anim == "attack" else i % frames.size()
-	_sprite.frame = frames[i]
+	var new_frame: int = frames[i]
+	if new_frame != _sprite.frame and _anim == "run" and (new_frame == 2 or new_frame == 8) and is_on_floor():
+		# Шаг: стопа касается земли.
+		Sfx.play("step", 0.15)
+		Fx.dust(global_position + Vector2(-facing * 10.0, 0), 3)
+	_sprite.frame = new_frame
 
 
 func set_camera_limits(left: int, top: int, right: int, bottom: int) -> void:
@@ -252,6 +257,7 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer -= delta
 	if _jump_buffer > 0.0 and _coyote > 0.0:
 		velocity.y = JUMP_VELOCITY
+		Sfx.play("jump")
 		_jump_buffer = 0.0
 		_coyote = 0.0
 	# Отпустил прыжок раньше — прыжок ниже.
@@ -261,6 +267,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("dash") and _dash_cd <= 0.0 and not _air_dash_used:
 		_dash_time = DASH_TIME
 		_dash_cd = DASH_COOLDOWN
+		Sfx.play("dash")
 		_ghost_timer = 0.0
 		if not is_on_floor():
 			_air_dash_used = true
@@ -279,6 +286,7 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor() and not _was_on_floor:
 		_land_squash = 1.0
 		Fx.dust(global_position, 10)
+		Sfx.play("land")
 	_was_on_floor = is_on_floor()
 	_update_visual()
 
@@ -326,7 +334,9 @@ func _attack() -> void:
 			target.call("take_hit", damage, facing)
 			var target_pos: Vector2 = (target as Node2D).global_position + Vector2(0, -24)
 			Fx.sparks(target_pos)
+	Sfx.play("slash", 0.1)
 	if not already.is_empty():
+		Sfx.play("hit", 0.12)
 		Fx.hitstop(0.045)
 		Fx.shake(4.0, 0.12)
 	_play_slash()
@@ -366,6 +376,7 @@ func take_damage(amount: int, sanity_amount: float, from_x: float) -> void:
 		dir = -facing
 	velocity = Vector2(dir * KNOCKBACK.x, KNOCKBACK.y)
 	GameState.damage(amount, sanity_amount)
+	Sfx.play("hurt", 0.06)
 	Fx.shake(7.0, 0.25)
 	Fx.flash_red()
 

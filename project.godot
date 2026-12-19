@@ -21,6 +21,7 @@ _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 Inventory="*res://scripts/autoload/inventory.gd"
 Fx="*res://scripts/autoload/fx.gd"
+Sfx="*res://scripts/autoload/sfx.gd"
 
 [display]
 

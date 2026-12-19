@@ -88,6 +88,7 @@ func show_lines(lines: Array[String]) -> void:
 
 
 func _show_current() -> void:
+	Sfx.play("ui_text", 0.1)
 	var line := _lines[_index]
 	var speaker := ""
 	var sep := line.find(": ")

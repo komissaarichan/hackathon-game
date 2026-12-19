@@ -30,6 +30,7 @@ const SIZE := Vector2(72, 60)
 var hp := 0
 var dir := -1
 var _sprite: Sprite2D
+var _chasing := false
 var _anim_t := 0.0
 var _flash := 0.0
 var _stun := 0.0
@@ -118,6 +119,9 @@ func _physics_process(delta: float) -> void:
 	elif player and not GameState.is_dead and _ignore_player <= 0.0 \
 			and _can_see(player) and _within_leash(player.global_position.x):
 		_pause = 0.0
+		if not _chasing:
+			_chasing = true
+			Sfx.play("creature_growl", 0.15)
 		dir = 1 if player.global_position.x > global_position.x else -1
 		if _edge_ahead() or is_on_wall():
 			# Герой за обрывом — не ждём у края, а разворачиваемся и продолжаем обход.
@@ -127,6 +131,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.x = dir * chase_speed
 	else:
+		_chasing = false
 		_patrol(delta)
 
 	move_and_slide()
@@ -186,6 +191,7 @@ func take_hit(damage: int, from_dir: int) -> void:
 
 func _die() -> void:
 	_dead = true
+	Sfx.play("creature_die", 0.1)
 	Fx.sparks(global_position + Vector2(0, -15), Color(0.4, 0.2, 0.5), 20)
 	GameState.killed += 1
 	died.emit()

@@ -117,7 +117,7 @@ const GLOW := preload("res://assets/tiles/glow.png")
 const PIXEL := 2.0
 ## Факелы и фонари: [x, y, цвет]. Тёплый свет в холодном лесу.
 const LIGHTS := [
-	[-30, 466, "#cfe6ff", "window"],     # ледяное окно балагана
+	[-183, 408, "#cfe6ff", "window"],     # ледяное окно балагана
 	[471, 520, "#ffc070"],     # свеча у могилы
 	[1300, 500, "#ffb45a"],
 	[1880, 500, "#ff9a4a"],
@@ -154,6 +154,8 @@ var _pending_particles: Array[CPUParticles2D] = []
 
 
 func _ready() -> void:
+	Sfx.music("music_forest", -13.0)
+	Sfx.ambience("amb_forest", -10.0)
 	_build_backgrounds()
 	_build_terrain()
 	_build_props()
@@ -463,7 +465,7 @@ func _build_spikes(x0: float, x1: float) -> void:
 	_add_glow(Vector2((x0 + x1) / 2.0, SPIKES_Y), Color("#a8403a"), 1.6)
 
 
-func _building(path: String, foot: Vector2) -> void:
+func _building(path: String, foot: Vector2, px := BUILD_PX) -> void:
 	var tex := _art(path)
 	if tex == null:
 		return
@@ -471,8 +473,8 @@ func _building(path: String, foot: Vector2) -> void:
 	sprite.texture = tex
 	sprite.centered = false
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.scale = Vector2(BUILD_PX, BUILD_PX)
-	sprite.position = foot - Vector2(0, (tex.get_height() - 1) * BUILD_PX)
+	sprite.scale = Vector2(px, px)
+	sprite.position = foot - Vector2(0, (tex.get_height() - 1) * px)
 	sprite.modulate = Color(0.84, 0.8, 0.78)  # в тон туману
 	sprite.z_index = -8
 	add_child(sprite)
@@ -509,9 +511,9 @@ func _pit_edge(fall_x: float) -> Vector2:
 
 func _build_props() -> void:
 	# Дом Гякана — якутский балаган: наклонные стены в глине, дёрновая крыша, ледяное окно.
-	_building(ART_HOUSE, Vector2(-170, GROUND_Y))
-	_add_smoke(Vector2(181, GROUND_Y - 306))
-	_add_interactable(Vector2(131, GROUND_Y), "[E] Осмотреть дом", Story.HOUSE, Vector2(160, 120))
+	_building(ART_HOUSE, Vector2(-360, GROUND_Y), 3.0)  # тот же пиксель, что у героя
+	_add_smoke(Vector2(84, GROUND_Y - 456))
+	_add_interactable(Vector2(6, GROUND_Y), "[E] Осмотреть дом", Story.HOUSE, Vector2(160, 120))
 
 	# Могила дедушки и покосившийся забор.
 	_rect(self, Vector2(466, GROUND_Y - 70), Vector2(10, 70), Color("#2a2220"), -6)
@@ -948,7 +950,10 @@ func enter_hut() -> void:
 		return
 	_in_hut = true
 	player.can_move = false
+	Sfx.play("door", 0.05)
 	await _fade(true)
+	Sfx.ambience("amb_hut", -9.0)
+	Sfx.music("music_forest", -18.0)
 	player.global_position = ROOM_SPAWN
 	player.reset_state()
 	player.facing = 1
@@ -979,6 +984,8 @@ func start_boss_fight() -> void:
 	if _fight_started:
 		return
 	_fight_started = true
+	Sfx.play("transform", 0.0)
+	Sfx.music("music_boss", -9.0)
 	_fader.color = Color(0.9, 0.85, 0.95, 0.9)
 	create_tween().tween_property(_fader, "color:a", 0.0, 0.5)
 	_staruha.visible = false
@@ -1041,6 +1048,8 @@ func finish_demo() -> void:
 	# Гякан замирает у выхода, экран медленно темнеет.
 	player.can_move = false
 	player.velocity = Vector2.ZERO
+	Sfx.stop_all(3.0)
+	Sfx.play("ending", 0.0)
 	screens.show_ending()
 
 

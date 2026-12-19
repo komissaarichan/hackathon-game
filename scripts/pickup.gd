@@ -69,6 +69,7 @@ func _process(delta: float) -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if item and body.is_in_group("player") and not GameState.is_dead:
 		Inventory.add_item(item, count)
+		Sfx.play("pickup", 0.03)
 		if auto_use:
 			Inventory.use_by_id(item.id)
 		queue_free()
