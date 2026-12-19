@@ -23,11 +23,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	_panel = PanelContainer.new()
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_panel.offset_left = -480
-	_panel.offset_right = 480
-	_panel.offset_top = -190
-	_panel.offset_bottom = -24
+	# Вверху экрана, под полосками здоровья: персонажи крупные и не должны прятаться за окном.
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_panel.offset_left = -440
+	_panel.offset_right = 520
+	_panel.offset_top = 96
+	_panel.offset_bottom = 250
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.07, 0.06, 0.06, 0.92)
 	style.border_color = Color(0.55, 0.45, 0.32)

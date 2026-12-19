@@ -21,10 +21,10 @@ const DASH_SPEED := 560.0
 const DASH_TIME := 0.16
 const DASH_COOLDOWN := 0.55
 const ATTACK_COOLDOWN := 0.32
-const ATTACK_SIZE := Vector2(70, 60)
+const ATTACK_SIZE := Vector2(96, 90)
 const INVULN_TIME := 0.8
 const KNOCKBACK := Vector2(280, -240)
-const BODY_SIZE := Vector2(28, 72)
+const BODY_SIZE := Vector2(34, 118)
 ## Высота рисунка героя на экране (в пикселях).
 const SPRITE_HEIGHT := 104.0
 
@@ -37,7 +37,7 @@ const ENEMY_MASK := 4
 
 ## Кадры в листе gyakan_sheet.png: [номера кадров, кадров в секунду].
 const SHEET_FRAMES := 18
-const SHEET_SCALE := 2.0
+const SHEET_SCALE := 3.0
 const ANIMS := {
 	"idle": [[0, 1], 2.5],
 	"run": [[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 16.0],
@@ -144,7 +144,7 @@ func _ready() -> void:
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 7.0
-	camera.offset = Vector2(0, -70)
+	camera.offset = Vector2(0, -110)
 	add_child(camera)
 	camera.make_current()
 
@@ -342,8 +342,8 @@ func _choose_anim(delta: float) -> void:
 
 
 func _play_slash() -> void:
-	_slash.position = Vector2(facing * 26.0, -BODY_SIZE.y * 0.55)
-	_slash.scale = Vector2(facing, 1.0)
+	_slash.position = Vector2(facing * 34.0, -BODY_SIZE.y * 0.5)
+	_slash.scale = Vector2(facing * 1.5, 1.5)
 	_slash.rotation = -0.5 * facing
 	_slash.color.a = 0.85
 	var tween := create_tween().set_parallel()

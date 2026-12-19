@@ -16,14 +16,14 @@ enum State { IDLE, CHASE, CLAW_WINDUP, CLAW, LEAP_WINDUP, LEAP, RECOVER, DEAD }
 @export var scary_texture: Texture2D
 
 const GRAVITY := 1300.0
-const SIZE := Vector2(64, 124)
+const SIZE := Vector2(84, 175)
 ## Высота рисунка Карги на экране.
-const SPRITE_HEIGHT := 170.0
-const CLAW_RANGE := 110.0
-const CLAW_SIZE := Vector2(104, 80)
+const SPRITE_HEIGHT := 250.0
+const CLAW_RANGE := 135.0
+const CLAW_SIZE := Vector2(130, 110)
 const CLAW_DAMAGE := 14
 const CLAW_SANITY := 12.0
-const SHOCK_SIZE := Vector2(170, 34)
+const SHOCK_SIZE := Vector2(220, 40)
 const SHOCK_DAMAGE := 12
 const SHOCK_SANITY := 10.0
 const CONTACT_DAMAGE := 6

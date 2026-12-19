@@ -95,7 +95,7 @@ const ART_STARUHA := "res://assets/sprites/staruha.png"
 const ART_KARGA := "res://assets/sprites/karga_pixel.png"
 const ART_KARGA_SCARY := "res://assets/sprites/karga_scary_pixel.png"
 ## Дальний фон — обложка игры от художника, медленно сдвигается (параллакс).
-const ART_BACKGROUND := "res://assets/ui/title.png"
+const ART_BACKGROUND := "res://assets/ui/background.png"
 const BG_PARALLAX := 0.08
 
 ## Пиксельные тайлы окружения (в духе Dead Cells), увеличиваются ×2 без сглаживания.
@@ -136,6 +136,7 @@ var _fader: ColorRect
 var _bg_layer: CanvasLayer
 var _bg: TextureRect
 var _haze: TextureRect
+var _far_trunks: Node2D
 var _fireflies: CPUParticles2D
 var _petals: CPUParticles2D
 var _embers: CPUParticles2D
@@ -242,13 +243,12 @@ func _build_backgrounds() -> void:
 		var h := rng.randf_range(280.0, 520.0)
 		var w := rng.randf_range(14.0, 30.0)
 		var far: Color = (_zone_colors(x)[0] as Color).darkened(0.35)
-		_rect(self, Vector2(x, GROUND_Y - h), Vector2(w, h), far, -15)
-		# Крона — тёмное пятно.
-		_rect(self, Vector2(x - w * 1.5, GROUND_Y - h - 40), Vector2(w * 4.0, 90), far.darkened(0.1), -15)
+		if x > 1250.0:
+			_rect(self, Vector2(x, GROUND_Y - h - 300), Vector2(w, h + 300), far, -15)
 		if in_forest and rng.randf() < 0.45:
 			var near: Color = (_zone_colors(x)[0] as Color).darkened(0.6)
 			var h2 := rng.randf_range(350.0, 650.0)
-			_rect(self, Vector2(x + 30, GROUND_Y - h2), Vector2(w + 10, h2), near, -12)
+			_rect(self, Vector2(x + 30, GROUND_Y - h2 - 300), Vector2(w + 10, h2 + 300), near, -12)
 		x += step
 
 
@@ -296,6 +296,8 @@ func _update_background() -> void:
 	var tint := Color(0.95, 0.88, 0.8).lerp(Color(0.32, 0.45, 0.58), t).lerp(Color(0.26, 0.22, 0.34), t2)
 	_bg.modulate = tint
 	_bg_layer.visible = not _in_hut
+	if _far_trunks:
+		_far_trunks.modulate.a = t * (1.0 - t2 * 0.6)
 	if _haze:
 		_haze.modulate = Color(0.95, 0.75, 0.6, 0.35).lerp(Color(0.45, 0.85, 0.9, 0.55), t).lerp(Color(0.55, 0.35, 0.6, 0.5), t2)
 	# Частицы: светлячки и листья — в лесу, угольки — в избушке.
@@ -436,11 +438,11 @@ func _build_props() -> void:
 	_add_interactable(Vector2(471, GROUND_Y), "[E] Могила дедушки", Story.GRAVE_AGAIN, Vector2(90, 100))
 
 	# Подсказки управления.
-	_add_hint(Vector2(560, GROUND_Y - 160), Story.HINT_MOVE)
-	_add_hint(Vector2(700, GROUND_Y - 230), Story.HINT_ITEMS)
-	_add_hint(Vector2(940, GROUND_Y - 160), Story.HINT_DASH)
-	_add_hint(Vector2(1120, GROUND_Y - 230), Story.HINT_ATTACK)
-	_add_hint(Vector2(1380, GROUND_Y - 190), Story.HINT_SANITY, 360)
+	_add_hint(Vector2(560, GROUND_Y - 250), Story.HINT_MOVE, 230)
+	_add_hint(Vector2(820, GROUND_Y - 300), Story.HINT_ITEMS, 230)
+	_add_hint(Vector2(1080, GROUND_Y - 250), Story.HINT_DASH, 230)
+	_add_hint(Vector2(1330, GROUND_Y - 300), Story.HINT_ATTACK, 230)
+	_add_hint(Vector2(1600, GROUND_Y - 280), Story.HINT_SANITY, 300)
 
 	# Хижина Карги: полуразрушенная, на заднем плане арены.
 	_rect(self, Vector2(5050, GROUND_Y - 190), Vector2(280, 190), Color("#2f2830"), -8)
@@ -459,8 +461,8 @@ func _add_hint(pos: Vector2, text: String, width := 300) -> void:
 	var label := Label.new()
 	label.text = text
 	label.position = pos
-	label.size = Vector2(width, 60)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Переносы строк заданы прямо в тексте (Story.HINT_*).
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.add_theme_color_override("font_color", Color(0.93, 0.88, 0.78))
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	label.add_theme_constant_override("outline_size", 5)
@@ -581,6 +583,7 @@ func _build_atmosphere() -> void:
 	far.scroll_scale = Vector2(0.45, 1.0)
 	far.z_index = -16
 	add_child(far)
+	_far_trunks = far
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 33
 	var x := 1400.0 * 0.45
@@ -674,8 +677,13 @@ func _ambient_particles(color: Color, amount: int, gravity: Vector2, scale_min: 
 func _build_hut_interior() -> void:
 	# Темнота вокруг комнаты, стены из брёвен, потолочная балка.
 	_rect(self, Vector2(ROOM_LEFT - 400, -700), Vector2(ROOM_RIGHT - ROOM_LEFT + 800, 1800), Color("#0b080a"), -20)
-	_tiled(self, Vector2(ROOM_LEFT, 250), Vector2(ROOM_RIGHT - ROOM_LEFT, GROUND_Y - 250), TILE_PLANKS, -12, Color(0.55, 0.5, 0.5))
-	_rect(self, Vector2(ROOM_LEFT, 232), Vector2(ROOM_RIGHT - ROOM_LEFT, 22), Color("#241b16"), -10)
+	# Стены до самого потолка — чтобы над комнатой не было пустой черноты.
+	_tiled(self, Vector2(ROOM_LEFT, 60), Vector2(ROOM_RIGHT - ROOM_LEFT, GROUND_Y - 60), TILE_PLANKS, -12, Color(0.55, 0.5, 0.5))
+	_rect(self, Vector2(ROOM_LEFT, 40), Vector2(ROOM_RIGHT - ROOM_LEFT, 26), Color("#241b16"), -10)
+	# Потолочные балки.
+	for bx in range(int(ROOM_LEFT) + 80, int(ROOM_RIGHT), 260):
+		_rect(self, Vector2(bx, 66), Vector2(22, 70), Color("#2b201a"), -10)
+	_rect(self, Vector2(ROOM_LEFT, 136), Vector2(ROOM_RIGHT - ROOM_LEFT, 14), Color("#2b201a"), -10)
 	_solid(ROOM_LEFT, ROOM_RIGHT, GROUND_Y, 500.0, Color("#2a201a"), Color("#4a3a2c"), TILE_PLANKS)
 	_solid(ROOM_LEFT - 60, ROOM_LEFT, -800, 1500, Color("#1a1310"), Color("#1a1310"))
 	_solid(ROOM_RIGHT, ROOM_RIGHT + 60, -800, 1500, Color("#1a1310"), Color("#1a1310"))
@@ -713,8 +721,8 @@ func _build_hut_interior() -> void:
 	_vase(Vector2(6545, GROUND_Y), 0.7)
 	_vase(Vector2(7370, GROUND_Y), 1.2)
 	_cage(Vector2(6880, GROUND_Y))
-	for k in 8:
-		_rect(self, Vector2(7110 + (0 if k % 2 == 0 else -2), 254 + k * 9), Vector2(4 if k % 2 == 0 else 8, 10), Color("#1c1716"), -8)
+	for k in 20:
+		_rect(self, Vector2(7110 + (0 if k % 2 == 0 else -2), 150 + k * 9), Vector2(4 if k % 2 == 0 else 8, 10), Color("#1c1716"), -8)
 	var ring := Polygon2D.new()
 	var ring_pts := PackedVector2Array()
 	for k in 24:
@@ -747,7 +755,7 @@ func _build_hut_interior() -> void:
 	_staruha = Node2D.new()
 	_staruha.position = Vector2(STARUHA_X, GROUND_Y)
 	_staruha.z_index = -1
-	_staruha.scale = Vector2(1.35, 1.35)
+	_staruha.scale = Vector2(2.0, 2.0)
 	add_child(_staruha)
 	var tex := _art(ART_STARUHA)
 	if tex:
@@ -759,10 +767,10 @@ func _build_hut_interior() -> void:
 		sprite.flip_h = true
 		_staruha.add_child(sprite)
 	else:
-		_rect(_staruha, Vector2(34, 58), Vector2(-17, -58), Color("#5b4a3e"))      # платье
-		_rect(_staruha, Vector2(40, 26), Vector2(-22, -76), Color("#6e3b34"))      # платок
-		_rect(_staruha, Vector2(18, 16), Vector2(-20, -70), Color("#c9b39a"))      # лицо
-		_rect(_staruha, Vector2(4, 50), Vector2(-28, -50), Color("#4a3528"))       # клюка
+		_rect(_staruha, Vector2(-17, -58), Vector2(34, 58), Color("#5b4a3e"))      # платье
+		_rect(_staruha, Vector2(-22, -76), Vector2(40, 26), Color("#6e3b34"))      # платок
+		_rect(_staruha, Vector2(-20, -70), Vector2(18, 16), Color("#c9b39a"))      # лицо
+		_rect(_staruha, Vector2(-28, -50), Vector2(4, 50), Color("#4a3528"))       # клюка
 
 
 func _build_ui() -> void:
@@ -845,7 +853,7 @@ func enter_hut() -> void:
 	player.global_position = ROOM_SPAWN
 	player.reset_state()
 	player.facing = 1
-	player.set_camera_limits(int(ROOM_LEFT), -400, int(ROOM_RIGHT), int(GROUND_Y + 120))
+	player.set_camera_limits(int(ROOM_LEFT), 40, int(ROOM_RIGHT), int(GROUND_Y + 120))
 	player.camera.reset_smoothing()
 	await _fade(false)
 	player.can_move = true
