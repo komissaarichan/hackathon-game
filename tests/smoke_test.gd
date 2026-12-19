@@ -80,6 +80,17 @@ func _run() -> void:
 	_check("jumps", player.global_position.y < 590.0, "y=%.0f" % player.global_position.y)
 	await _wait(1.0)
 
+	# Яма с шипами: урон и возврат к краю ямы.
+	GameState.hp = GameState.max_hp
+	player.global_position = Vector2(2010, 640)
+	await _wait(0.6)
+	_check("spike pit hurts", GameState.hp < GameState.max_hp, "hp=%d" % GameState.hp)
+	_check("returned to pit edge", absf(player.global_position.x - 1900.0) < 30.0 and player.global_position.y < 610.0,
+		"pos=%s" % str(player.global_position))
+	GameState.hp = GameState.max_hp
+	player.global_position = Vector2(900, 598)
+	await _wait(1.0)
+
 	# Дэш.
 	var xd: float = player.global_position.x
 	Input.action_press(&"dash")

@@ -27,7 +27,10 @@ const OTVAR := preload("res://data/items/otvar.tres")
 const GROUND_Y := 600.0
 const WORLD_LEFT := -400.0
 const WORLD_RIGHT := 5400.0
-const KILL_Y := 780.0
+## Глубина ям: на дне шипы. Коснулся — урон, и Гякан возвращается к краю ямы.
+const SPIKES_Y := 690.0
+const SPIKE_DAMAGE := 20
+const SPIKE_SANITY := 8.0
 const START_POS := Vector2(400, GROUND_Y)
 
 # --- Карта уровня ---------------------------------------------------------------
@@ -186,9 +189,41 @@ func _build_terrain() -> void:
 		_solid(g[0], g[1], g[2], 500.0, colors[1], colors[2])
 	for p in PLATFORMS:
 		_solid(p[0], p[1], p[2], 18.0, Color("#3a2e26"), Color("#55604a"))
+	# Ямы с шипами — в каждом разрыве между участками земли.
+	for i in range(1, GROUND.size()):
+		var gap_from: float = GROUND[i - 1][1]
+		var gap_to: float = GROUND[i][0]
+		if gap_to > gap_from:
+			_build_spikes(gap_from, gap_to)
 	# Стены по краям мира.
 	_solid(WORLD_LEFT - 60, WORLD_LEFT, -800, 1500, Color.BLACK, Color.BLACK)
 	_solid(WORLD_RIGHT, WORLD_RIGHT + 60, -800, 1500, Color.BLACK, Color.BLACK)
+
+
+func _build_spikes(x0: float, x1: float) -> void:
+	_rect(self, Vector2(x0, SPIKES_Y + 10), Vector2(x1 - x0, 300), Color("#0e0b0c"), -3)
+	var spikes := Polygon2D.new()
+	var pts := PackedVector2Array()
+	var x := x0
+	pts.append(Vector2(x0, SPIKES_Y + 12))
+	while x < x1:
+		var w := minf(18.0, x1 - x)
+		pts.append(Vector2(x + w / 2.0, SPIKES_Y - 24))
+		pts.append(Vector2(x + w, SPIKES_Y + 12))
+		x += w
+	spikes.polygon = pts
+	spikes.color = Color("#8c8580")
+	spikes.z_index = -2
+	add_child(spikes)
+
+
+## Край ямы, к которому вернётся герой после шипов.
+func _pit_edge(fall_x: float) -> Vector2:
+	var best := Vector2(START_POS)
+	for g in GROUND:
+		if float(g[1]) <= fall_x + 1.0 and float(g[1]) > best.x:
+			best = Vector2(float(g[1]) - 50.0, float(g[2]))
+	return best
 
 
 func _build_props() -> void:
@@ -406,16 +441,17 @@ func _physics_process(delta: float) -> void:
 		return
 	if _fight_active:
 		GameState.sanity -= FIGHT_SANITY_DRAIN * delta
-	if player.global_position.y > KILL_Y:
+	if player.global_position.y > SPIKES_Y:
 		_fall_into_pit()
 
 
 func _fall_into_pit() -> void:
 	_falling = true
-	GameState.damage(20, 10.0)
+	var fall_x := player.global_position.x
+	GameState.damage(SPIKE_DAMAGE, SPIKE_SANITY)
 	if not GameState.is_dead:
-		Inventory.message.emit("Гякан сорвался в пропасть.")
-		player.global_position = GameState.checkpoint
+		Inventory.message.emit("Шипы! Гякан выбирается из ямы.")
+		player.global_position = _pit_edge(fall_x)
 		player.reset_state()
 	_falling = false
 
