@@ -135,6 +135,11 @@ var _symbol: Polygon2D
 var _fader: ColorRect
 var _bg_layer: CanvasLayer
 var _bg: TextureRect
+var _haze: TextureRect
+var _fireflies: CPUParticles2D
+var _petals: CPUParticles2D
+var _embers: CPUParticles2D
+var _pending_particles: Array[CPUParticles2D] = []
 
 
 func _ready() -> void:
@@ -144,6 +149,7 @@ func _ready() -> void:
 	_build_zones()
 	_build_items_and_enemies()
 	_build_hut_interior()
+	_build_atmosphere()
 	_build_ui()
 	_spawn_player()
 
@@ -189,7 +195,9 @@ func _solid(x0: float, x1: float, top: float, thickness: float, color: Color, to
 	body.add_child(shape)
 	add_child(body)
 	if fill_tex:
-		_tiled(body, Vector2(x0, top), Vector2(x1 - x0, thickness), fill_tex)
+		# Тёмная земля на переднем плане, как в Dead Cells: свет — в глубине, тьма — у ног.
+		var ground_tint := Color(0.85, 0.8, 0.78) if x0 < 1400.0 else Color(0.5, 0.48, 0.58)
+		_tiled(body, Vector2(x0, top), Vector2(x1 - x0, thickness), fill_tex, 0, ground_tint)
 		# Тень у кромки, чтобы земля не выглядела плоской.
 		_rect(body, Vector2(x0, top), Vector2(x1 - x0, 4), Color(0, 0, 0, 0.35), 1)
 	else:
@@ -288,6 +296,14 @@ func _update_background() -> void:
 	var tint := Color(0.95, 0.88, 0.8).lerp(Color(0.32, 0.45, 0.58), t).lerp(Color(0.26, 0.22, 0.34), t2)
 	_bg.modulate = tint
 	_bg_layer.visible = not _in_hut
+	if _haze:
+		_haze.modulate = Color(0.95, 0.75, 0.6, 0.35).lerp(Color(0.45, 0.85, 0.9, 0.55), t).lerp(Color(0.55, 0.35, 0.6, 0.5), t2)
+	# Частицы: светлячки и листья — в лесу, угольки — в избушке.
+	var in_forest := cam_x > 1300.0 and cam_x < 5400.0 and not _in_hut
+	if _fireflies:
+		_fireflies.emitting = in_forest
+		_petals.emitting = in_forest
+		_embers.emitting = _in_hut
 
 
 func _build_terrain() -> void:
@@ -501,6 +517,160 @@ func _build_items_and_enemies() -> void:
 		add_child(enemy)
 
 
+# --- Атмосфера (по мотивам Dead Cells) -------------------------------------------
+
+func _vase(base: Vector2, k: float) -> void:
+	var v := Polygon2D.new()
+	v.polygon = PackedVector2Array([Vector2(-8, 0), Vector2(-14, -16), Vector2(-12, -30), Vector2(-6, -36),
+		Vector2(-7, -44), Vector2(7, -44), Vector2(6, -36), Vector2(12, -30), Vector2(14, -16), Vector2(8, 0)])
+	v.position = base
+	v.scale = Vector2(k, k)
+	v.color = Color("#4b2f3a")
+	v.z_index = -6
+	add_child(v)
+
+
+func _cage(base: Vector2) -> void:
+	var c := Color("#2b2522")
+	_rect(self, Vector2(base.x - 30, base.y - 6), Vector2(60, 6), c, -6)
+	_rect(self, Vector2(base.x - 30, base.y - 86), Vector2(60, 6), c, -6)
+	for i in 6:
+		_rect(self, Vector2(base.x - 30 + i * 11, base.y - 84), Vector2(3, 80), c, -6)
+	var dome := Polygon2D.new()
+	dome.polygon = PackedVector2Array([Vector2(-30, -86), Vector2(-20, -102), Vector2(0, -110), Vector2(20, -102), Vector2(30, -86)])
+	dome.position = base
+	dome.color = c
+	dome.z_index = -6
+	add_child(dome)
+
+
+func _build_atmosphere() -> void:
+	# 1. Свечение (bloom): яркие огни мягко «растекаются».
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CANVAS
+	env.glow_enabled = true
+	env.glow_intensity = 0.9
+	env.glow_strength = 1.05
+	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 0.72
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	add_child(world_env)
+
+	# 2. Дымка над дальним фоном: глубина и цвет зоны.
+	var haze_layer := CanvasLayer.new()
+	haze_layer.layer = -5
+	add_child(haze_layer)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 0.0))
+	grad.set_color(1, Color(1, 1, 1, 1.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	_haze = TextureRect.new()
+	_haze.texture = tex
+	_haze.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_haze.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	haze_layer.add_child(_haze)
+
+	# 3. Светлые стволы в туманной глубине леса (медленный параллакс).
+	var far := Parallax2D.new()
+	far.scroll_scale = Vector2(0.45, 1.0)
+	far.z_index = -16
+	add_child(far)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33
+	var x := 1400.0 * 0.45
+	while x < 4600.0 * 0.45:
+		var w := rng.randf_range(18.0, 46.0)
+		var trunk_color := Color(0.62, 0.82, 0.86, rng.randf_range(0.18, 0.32))
+		_rect(far, Vector2(x, -500), Vector2(w, 1100), trunk_color)
+		x += rng.randf_range(45.0, 110.0)
+
+	# 4. Лучи света сквозь кроны.
+	for rx in [1750.0, 2350.0, 2950.0, 3450.0, 4050.0]:
+		var ray := Polygon2D.new()
+		ray.polygon = PackedVector2Array([Vector2(0, -350), Vector2(70, -350), Vector2(260, GROUND_Y), Vector2(110, GROUND_Y)])
+		ray.position = Vector2(rx, 0)
+		ray.color = Color(0.7, 0.95, 1.0, 0.07)
+		ray.z_index = -10
+		var mat := CanvasItemMaterial.new()
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		ray.material = mat
+		add_child(ray)
+		var pulse := create_tween().set_loops()
+		pulse.tween_property(ray, "color:a", 0.13, rng.randf_range(2.0, 3.5))
+		pulse.tween_property(ray, "color:a", 0.05, rng.randf_range(2.0, 3.5))
+
+	# 5. Тёмные заросли на переднем плане (силуэты поверх героя).
+	for g in GROUND:
+		var gx: float = float(g[0]) + rng.randf_range(40.0, 200.0)
+		while gx < float(g[1]) - 60.0:
+			if gx > 1300.0:
+				_add_bush(Vector2(gx, float(g[2]) + 6.0), rng)
+			gx += rng.randf_range(260.0, 520.0)
+
+	# 6. Частицы: светлячки, падающие красные листья, угольки в избушке.
+	_fireflies = _ambient_particles(Color(0.6, 1.0, 0.85), 26, Vector2(0, -6), 1.0, 2.5)
+	_petals = _ambient_particles(Color(0.75, 0.15, 0.2), 18, Vector2(0, 40), 3.0, 4.0)
+	_petals.angular_velocity_min = -180.0
+	_petals.angular_velocity_max = 180.0
+	_petals.direction = Vector2(0.4, 1.0)
+	_embers = _ambient_particles(Color(1.0, 0.6, 0.25), 30, Vector2(0, -30), 1.5, 3.0)
+	_embers.emitting = false
+
+
+func _add_bush(base: Vector2, rng: RandomNumberGenerator) -> void:
+	var bush := Polygon2D.new()
+	var pts := PackedVector2Array()
+	var width := rng.randf_range(50.0, 110.0)
+	pts.append(Vector2(-width / 2.0, 0))
+	var n := 9
+	for i in n:
+		var px := lerpf(-width / 2.0, width / 2.0, (i + 0.5) / n)
+		var py := -rng.randf_range(12.0, 34.0) * (1.0 - absf(px) / width)
+		pts.append(Vector2(px, py))
+	pts.append(Vector2(width / 2.0, 0))
+	bush.polygon = pts
+	bush.position = base
+	bush.color = Color("#0b0d12")
+	bush.z_index = 9
+	add_child(bush)
+
+
+## Частицы вокруг героя (в мировых координатах): летят, мерцают, гаснут.
+func _ambient_particles(color: Color, amount: int, gravity: Vector2, scale_min: float, scale_max: float) -> CPUParticles2D:
+	var p := CPUParticles2D.new()
+	p.amount = amount
+	p.lifetime = 5.0
+	p.preprocess = 3.0
+	p.local_coords = false
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(640, 300)
+	p.position = Vector2(0, -160)
+	p.direction = Vector2(0, -1)
+	p.spread = 180.0
+	p.gravity = gravity
+	p.initial_velocity_min = 4.0
+	p.initial_velocity_max = 22.0
+	p.scale_amount_min = scale_min
+	p.scale_amount_max = scale_max
+	p.color = color
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.add_point(0.3, Color(1, 1, 1, 1))
+	fade.set_color(fade.get_point_count() - 1, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	p.z_index = 6
+	p.emitting = false
+	# Частицы следуют за героем: эмиттер — его дочерний узел.
+	_pending_particles.append(p)
+	return p
+
+
 func _build_hut_interior() -> void:
 	# Темнота вокруг комнаты, стены из брёвен, потолочная балка.
 	_rect(self, Vector2(ROOM_LEFT - 400, -700), Vector2(ROOM_RIGHT - ROOM_LEFT + 800, 1800), Color("#0b080a"), -20)
@@ -532,6 +702,32 @@ func _build_hut_interior() -> void:
 		pts.append(Vector2(cos(a), sin(a)) * r)
 	_symbol.polygon = pts
 	_symbol.position = SYMBOL_POS
+	# Настенные светильники с зелёным пламенем Нижнего мира по бокам от знака.
+	for sx in [SYMBOL_POS.x - 150.0, SYMBOL_POS.x + 150.0]:
+		_rect(self, Vector2(sx - 6, 420), Vector2(12, 26), Color("#3b3430"), -8)
+		_rect(self, Vector2(sx - 12, 412), Vector2(24, 8), Color("#57504a"), -8)
+		var green_flame := _rect(self, Vector2(sx - 6, 392), Vector2(12, 20), Color("#7dffb0"), -7)
+		_add_glow(Vector2(sx, 400), Color("#3dff8a"), 3.2, green_flame)
+	# Кувшины, клетка, кольцо на цепи.
+	_vase(Vector2(6510, GROUND_Y), 1.0)
+	_vase(Vector2(6545, GROUND_Y), 0.7)
+	_vase(Vector2(7370, GROUND_Y), 1.2)
+	_cage(Vector2(6880, GROUND_Y))
+	for k in 8:
+		_rect(self, Vector2(7110 + (0 if k % 2 == 0 else -2), 254 + k * 9), Vector2(4 if k % 2 == 0 else 8, 10), Color("#1c1716"), -8)
+	var ring := Polygon2D.new()
+	var ring_pts := PackedVector2Array()
+	for k in 24:
+		var a := k * TAU / 24.0
+		ring_pts.append(Vector2(cos(a), sin(a)) * 20.0)
+	for k in 24:
+		var a := (24 - k) * TAU / 24.0
+		ring_pts.append(Vector2(cos(a), sin(a)) * 15.0)
+	ring.polygon = ring_pts
+	ring.position = Vector2(7112, 350)
+	ring.color = Color("#2a2320")
+	ring.z_index = -8
+	add_child(ring)
 	_symbol.color = Color(0.55, 0.15, 0.45, 0.0)
 	_symbol.z_index = -9
 	add_child(_symbol)
@@ -596,6 +792,8 @@ func _spawn_player() -> void:
 	player.sprite_texture = _art(ART_PLAYER)
 	add_child(player)
 	player.set_camera_limits(int(WORLD_LEFT), -400, int(WORLD_RIGHT), int(GROUND_Y + 120))
+	for p in _pending_particles:
+		player.add_child(p)
 	if GameState.has_checkpoint:
 		player.global_position = GameState.checkpoint
 	else:
