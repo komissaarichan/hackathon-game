@@ -1,0 +1,30 @@
+[gd_scene format=3 uid="uid://coar0w52ewb50"]
+
+[ext_resource type="PackedScene" uid="uid://be8qbmt0fe144" path="res://scenes/player.tscn" id="1_nnsk1"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_rwgxs"]
+size = Vector2(48, 48)
+
+[node name="World" type="Node2D" unique_id=1820585527]
+
+[node name="Ground" type="ColorRect" parent="." unique_id=1377556520]
+offset_left = -1000.0
+offset_top = -1000.0
+offset_right = 1000.0
+offset_bottom = 1000.0
+color = Color(0.2901961, 0.3647059, 0.22745098, 1)
+
+[node name="Tree1" type="StaticBody2D" parent="." unique_id=2146170861]
+position = Vector2(200, -80)
+
+[node name="Visual" type="ColorRect" parent="Tree1" unique_id=1265701020]
+offset_left = -24.0
+offset_top = -24.0
+offset_right = 24.0
+offset_bottom = 24.0
+color = Color(0.1764706, 0.22745098, 0.14117648, 1)
+
+[node name="Collision" type="CollisionShape2D" parent="Tree1" unique_id=959232784]
+shape = SubResource("RectangleShape2D_rwgxs")
+
+[node name="Player" parent="." unique_id=1550318516 instance=ExtResource("1_nnsk1")]
