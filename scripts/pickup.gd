@@ -46,6 +46,16 @@ func _ready() -> void:
 		flask.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_visual.add_child(flask)
 
+	# Мягкое свечение, чтобы припасы было видно в темноте леса.
+	var glow := Sprite2D.new()
+	glow.texture = preload("res://assets/tiles/glow.png")
+	glow.scale = Vector2(1.3, 1.3)
+	glow.modulate = Color(item.placeholder_color if item else Color.WHITE, 0.6)
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = mat
+	_visual.add_child(glow)
+
 	body_entered.connect(_on_body_entered)
 
 

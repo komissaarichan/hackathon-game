@@ -98,6 +98,27 @@ const ART_KARGA_SCARY := "res://assets/sprites/karga_scary_pixel.png"
 const ART_BACKGROUND := "res://assets/ui/title.png"
 const BG_PARALLAX := 0.08
 
+## Пиксельные тайлы окружения (в духе Dead Cells), увеличиваются ×2 без сглаживания.
+const TILE_STONE := preload("res://assets/tiles/stone.png")
+const TILE_EARTH := preload("res://assets/tiles/earth.png")
+const TILE_PLANKS := preload("res://assets/tiles/planks.png")
+const TILE_GRASS := preload("res://assets/tiles/grass_top.png")
+const TILE_MOSS := preload("res://assets/tiles/moss_top.png")
+const GLOW := preload("res://assets/tiles/glow.png")
+const PIXEL := 2.0
+## Факелы и фонари: [x, y, цвет]. Тёплый свет в холодном лесу.
+const LIGHTS := [
+	[150, 455, "#ffb45a"],     # окно дома
+	[471, 520, "#ffc070"],     # свеча у могилы
+	[1300, 500, "#ffb45a"],
+	[1880, 500, "#ff9a4a"],
+	[2480, 440, "#ff9a4a"],
+	[3150, 500, "#ff9a4a"],
+	[3640, 500, "#ffb45a"],
+	[4420, 500, "#ffb45a"],
+	[5120, 470, "#ffcf7a"],    # окно избушки снаружи
+]
+
 var player: PlayerScript
 var boss: KargaScript
 var hud: HudScript
@@ -140,7 +161,23 @@ func _rect(parent: Node, pos: Vector2, size: Vector2, color: Color, z := 0) -> C
 	return r
 
 
-func _solid(x0: float, x1: float, top: float, thickness: float, color: Color, top_color: Color) -> void:
+func _tiled(parent: Node, pos: Vector2, size: Vector2, tex: Texture2D, z := 0, tint := Color.WHITE) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.stretch_mode = TextureRect.STRETCH_TILE
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.position = pos
+	t.scale = Vector2(PIXEL, PIXEL)
+	t.size = size / PIXEL
+	t.z_index = z
+	t.modulate = tint
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(t)
+	return t
+
+
+func _solid(x0: float, x1: float, top: float, thickness: float, color: Color, top_color: Color,
+		fill_tex: Texture2D = null, top_tex: Texture2D = null) -> void:
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -151,8 +188,15 @@ func _solid(x0: float, x1: float, top: float, thickness: float, color: Color, to
 	shape.position = Vector2((x0 + x1) / 2.0, top + thickness / 2.0)
 	body.add_child(shape)
 	add_child(body)
-	_rect(body, Vector2(x0, top), Vector2(x1 - x0, thickness), color)
-	_rect(body, Vector2(x0, top), Vector2(x1 - x0, 6), top_color)
+	if fill_tex:
+		_tiled(body, Vector2(x0, top), Vector2(x1 - x0, thickness), fill_tex)
+		# Тень у кромки, чтобы земля не выглядела плоской.
+		_rect(body, Vector2(x0, top), Vector2(x1 - x0, 4), Color(0, 0, 0, 0.35), 1)
+	else:
+		_rect(body, Vector2(x0, top), Vector2(x1 - x0, thickness), color)
+		_rect(body, Vector2(x0, top), Vector2(x1 - x0, 6), top_color)
+	if top_tex:
+		_tiled(body, Vector2(x0, top - 14), Vector2(x1 - x0, 24), top_tex, 1)
 
 
 func _zone_colors(x: float) -> Array:
@@ -160,7 +204,7 @@ func _zone_colors(x: float) -> Array:
 	if x < 1400.0:
 		return [Color("#7d6f63"), Color("#3b3128"), Color("#5b6a42")]
 	elif x < 4300.0:
-		return [Color("#27302b"), Color("#231d1a"), Color("#33402f")]
+		return [Color("#1f2c36"), Color("#231d1a"), Color("#33402f")]
 	return [Color("#1c1720"), Color("#1d1719"), Color("#2c2a2e")]
 
 
@@ -241,25 +285,19 @@ func _update_background() -> void:
 	# Двор светлее, лес темнее и зеленее, у избушки почти ночь.
 	var t := clampf((cam_x - 900.0) / 1400.0, 0.0, 1.0)
 	var t2 := clampf((cam_x - 4000.0) / 900.0, 0.0, 1.0)
-	var tint := Color(0.95, 0.9, 0.85).lerp(Color(0.45, 0.55, 0.5), t).lerp(Color(0.28, 0.24, 0.32), t2)
+	var tint := Color(0.95, 0.88, 0.8).lerp(Color(0.32, 0.45, 0.58), t).lerp(Color(0.26, 0.22, 0.34), t2)
 	_bg.modulate = tint
 	_bg_layer.visible = not _in_hut
 
 
 func _build_terrain() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
 	for g in GROUND:
 		var colors := _zone_colors(float(g[0]) + 1.0)
-		_solid(g[0], g[1], g[2], 500.0, colors[1], colors[2])
-		# Пучки травы по краю земли.
-		var gx: float = g[0]
-		while gx < float(g[1]) - 6.0:
-			var h := rng.randf_range(4.0, 12.0)
-			_rect(self, Vector2(gx, float(g[2]) - h), Vector2(3, h), (colors[2] as Color).lightened(rng.randf_range(0.0, 0.25)), 1)
-			gx += rng.randf_range(6.0, 22.0)
+		var yard: bool = float(g[0]) < 1400.0
+		_solid(g[0], g[1], g[2], 500.0, colors[1], colors[2],
+			TILE_EARTH if yard else TILE_STONE, TILE_GRASS if yard else TILE_MOSS)
 	for p in PLATFORMS:
-		_solid(p[0], p[1], p[2], 18.0, Color("#3a2e26"), Color("#55604a"))
+		_solid(p[0], p[1], p[2], 18.0, Color("#3a2e26"), Color("#55604a"), TILE_STONE, TILE_MOSS)
 	# Ямы с шипами — в каждом разрыве между участками земли.
 	for i in range(1, GROUND.size()):
 		var gap_from: float = GROUND[i - 1][1]
@@ -269,6 +307,69 @@ func _build_terrain() -> void:
 	# Стены по краям мира.
 	_solid(WORLD_LEFT - 60, WORLD_LEFT, -800, 1500, Color.BLACK, Color.BLACK)
 	_solid(WORLD_RIGHT, WORLD_RIGHT + 60, -800, 1500, Color.BLACK, Color.BLACK)
+	_build_lights()
+	_build_hanging()
+
+
+## Тёплые огни: столб с фонарём, пламя и мягкое свечение.
+func _build_lights() -> void:
+	for l in LIGHTS:
+		var pos := Vector2(l[0], l[1])
+		var color := Color(l[2])
+		var outdoor_post: bool = pos.y >= 500.0 and pos.x > 1000.0
+		if outdoor_post:
+			_rect(self, Vector2(pos.x - 3, pos.y), Vector2(6, GROUND_Y - pos.y), Color("#2a211c"), -4)
+			_rect(self, Vector2(pos.x - 7, pos.y - 12), Vector2(14, 14), Color("#3b2f27"), -4)
+		var flame := _rect(self, Vector2(pos.x - 3, pos.y - 10), Vector2(6, 8), color.lightened(0.3), -3)
+		_add_glow(pos + Vector2(0, -6), color, 2.6, flame)
+
+
+func _add_glow(pos: Vector2, color: Color, size_scale: float, flicker_target: CanvasItem = null) -> Sprite2D:
+	var glow := Sprite2D.new()
+	glow.texture = GLOW
+	glow.position = pos
+	glow.scale = Vector2(size_scale, size_scale)
+	glow.modulate = Color(color, 0.55)
+	glow.z_index = 4
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = mat
+	add_child(glow)
+	var tween := create_tween().set_loops()
+	var t := randf_range(0.25, 0.45)
+	tween.tween_property(glow, "modulate:a", 0.38, t)
+	tween.tween_property(glow, "modulate:a", 0.58, t * 1.3)
+	if flicker_target:
+		var t2 := create_tween().set_loops()
+		t2.tween_property(flicker_target, "modulate:a", 0.6, t * 0.8)
+		t2.tween_property(flicker_target, "modulate:a", 1.0, t)
+	return glow
+
+
+## Цепи и лианы на переднем плане леса (тёмные, поверх героя).
+func _build_hanging() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var x := 1500.0
+	while x < 4300.0:
+		var length := rng.randf_range(260.0, 520.0)
+		if rng.randf() < 0.5:
+			# Цепь из звеньев.
+			var y := -300.0
+			var k := 0
+			while y < -300.0 + length:
+				var vertical := k % 2 == 0
+				_rect(self, Vector2(x - (2 if vertical else 4), y), Vector2(4 if vertical else 8, 10), Color("#0e1216"), 8)
+				y += 9.0
+				k += 1
+		else:
+			# Лиана с листьями.
+			_rect(self, Vector2(x, -300), Vector2(3, length), Color("#0f1a14"), 8)
+			var y2 := -300.0 + 40.0
+			while y2 < -300.0 + length:
+				_rect(self, Vector2(x + (3 if int(y2) % 2 == 0 else -7), y2), Vector2(7, 4), Color("#142319"), 8)
+				y2 += rng.randf_range(18.0, 34.0)
+		x += rng.randf_range(260.0, 520.0)
 
 
 func _build_spikes(x0: float, x1: float) -> void:
@@ -401,14 +502,11 @@ func _build_items_and_enemies() -> void:
 
 
 func _build_hut_interior() -> void:
-	var wood := Color("#3a2c24")
 	# Темнота вокруг комнаты, стены из брёвен, потолочная балка.
 	_rect(self, Vector2(ROOM_LEFT - 400, -700), Vector2(ROOM_RIGHT - ROOM_LEFT + 800, 1800), Color("#0b080a"), -20)
-	_rect(self, Vector2(ROOM_LEFT, 250), Vector2(ROOM_RIGHT - ROOM_LEFT, GROUND_Y - 250), wood, -12)
-	for i in 11:
-		_rect(self, Vector2(ROOM_LEFT, 250 + i * 32), Vector2(ROOM_RIGHT - ROOM_LEFT, 3), wood.darkened(0.35), -11)
+	_tiled(self, Vector2(ROOM_LEFT, 250), Vector2(ROOM_RIGHT - ROOM_LEFT, GROUND_Y - 250), TILE_PLANKS, -12, Color(0.55, 0.5, 0.5))
 	_rect(self, Vector2(ROOM_LEFT, 232), Vector2(ROOM_RIGHT - ROOM_LEFT, 22), Color("#241b16"), -10)
-	_solid(ROOM_LEFT, ROOM_RIGHT, GROUND_Y, 500.0, Color("#2a201a"), Color("#4a3a2c"))
+	_solid(ROOM_LEFT, ROOM_RIGHT, GROUND_Y, 500.0, Color("#2a201a"), Color("#4a3a2c"), TILE_PLANKS)
 	_solid(ROOM_LEFT - 60, ROOM_LEFT, -800, 1500, Color("#1a1310"), Color("#1a1310"))
 	_solid(ROOM_RIGHT, ROOM_RIGHT + 60, -800, 1500, Color("#1a1310"), Color("#1a1310"))
 
@@ -419,6 +517,8 @@ func _build_hut_interior() -> void:
 	var flicker := create_tween().set_loops()
 	flicker.tween_property(fire, "modulate:a", 0.55, 0.4)
 	flicker.tween_property(fire, "modulate:a", 1.0, 0.5)
+	_add_glow(Vector2(7255, GROUND_Y - 40), Color("#ff8a3a"), 6.0)
+	_add_glow(Vector2(6655, 360), Color("#5a7aa8"), 2.2)  # лунный свет из окна
 	_rect(self, Vector2(TABLE_X - 60, GROUND_Y - 62), Vector2(120, 10), Color("#5a4232"), -7)
 	_rect(self, Vector2(TABLE_X - 52, GROUND_Y - 52), Vector2(8, 52), Color("#4a3528"), -7)
 	_rect(self, Vector2(TABLE_X + 44, GROUND_Y - 52), Vector2(8, 52), Color("#4a3528"), -7)
