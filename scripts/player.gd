@@ -144,7 +144,9 @@ func _ready() -> void:
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 7.0
-	camera.offset = Vector2(0, -110)
+	# Камера чуть выше героя. Именно position, а не offset: offset сдвигает кадр уже после
+	# ограничений, и земля с кольями уходила за нижний край экрана.
+	camera.position = Vector2(0, -60)
 	add_child(camera)
 	camera.make_current()
 

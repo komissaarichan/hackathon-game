@@ -93,6 +93,11 @@ const ART_PLAYER := "res://assets/sprites/gyakan.png"
 const ART_PLAYER_SHEET := "res://assets/sprites/gyakan_sheet.png"
 const ART_CREATURE := "res://assets/sprites/creature_sheet.png"
 const ART_HUT_BG := "res://assets/ui/hut_interior.png"
+const ART_HOUSE := "res://assets/sprites/house.png"
+const ART_KARGA_HUT := "res://assets/sprites/karga_hut.png"
+const TILE_STAKES := preload("res://assets/tiles/stakes.png")
+const BUILD_PX := 4.5  # постройки крупнее: дверь примерно в рост героя
+const STAKE_PX := 3.0
 const HUT_BG_FLOOR := 0.80  # доля высоты картинки, где стоит герой
 const ART_STARUHA := "res://assets/sprites/staruha.png"
 # Пиксельные версии Карги (если их нет — берутся обычные рисунки).
@@ -112,7 +117,7 @@ const GLOW := preload("res://assets/tiles/glow.png")
 const PIXEL := 2.0
 ## Факелы и фонари: [x, y, цвет]. Тёплый свет в холодном лесу.
 const LIGHTS := [
-	[150, 455, "#ffb45a"],     # окно дома
+	[-30, 466, "#cfe6ff", "window"],     # ледяное окно балагана
 	[471, 520, "#ffc070"],     # свеча у могилы
 	[1300, 500, "#ffb45a"],
 	[1880, 500, "#ff9a4a"],
@@ -120,7 +125,7 @@ const LIGHTS := [
 	[3150, 500, "#ff9a4a"],
 	[3640, 500, "#ffb45a"],
 	[4420, 500, "#ffb45a"],
-	[5120, 470, "#ffcf7a"],    # окно избушки снаружи
+	[5035, 435, "#ffcf7a", "window"],    # окно избушки снаружи
 ]
 
 var player: PlayerScript
@@ -206,11 +211,35 @@ func _solid(x0: float, x1: float, top: float, thickness: float, color: Color, to
 		_tiled(body, Vector2(x0, top), Vector2(x1 - x0, thickness), fill_tex, 0, ground_tint)
 		# Тень у кромки, чтобы земля не выглядела плоской.
 		_rect(body, Vector2(x0, top), Vector2(x1 - x0, 4), Color(0, 0, 0, 0.35), 1)
+		# Чем глубже, тем темнее — как в Dead Cells.
+		if thickness > 60.0:
+			_depth_shade(body, x0, x1, top, thickness)
+
 	else:
 		_rect(body, Vector2(x0, top), Vector2(x1 - x0, thickness), color)
 		_rect(body, Vector2(x0, top), Vector2(x1 - x0, 6), top_color)
 	if top_tex:
 		_tiled(body, Vector2(x0, top - 14), Vector2(x1 - x0, 24), top_tex, 1)
+
+
+## Чем глубже, тем темнее — как в Dead Cells.
+func _depth_shade(body: Node, x0: float, x1: float, top: float, thickness: float) -> void:
+	var shade := TextureRect.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, 0.0))
+	g.set_color(1, Color(0.02, 0.01, 0.02, 0.85))
+	var gtex := GradientTexture2D.new()
+	gtex.gradient = g
+	gtex.fill_to = Vector2(0, 1)
+	gtex.width = 4
+	gtex.height = 64
+	shade.texture = gtex
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.position = Vector2(x0, top + 20)
+	shade.size = Vector2(x1 - x0, minf(thickness - 20.0, 220.0))
+	shade.z_index = 1
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(shade)
 
 
 func _zone_colors(x: float) -> Array:
@@ -339,6 +368,10 @@ func _build_lights() -> void:
 	for l in LIGHTS:
 		var pos := Vector2(l[0], l[1])
 		var color := Color(l[2])
+		if l.size() > 3:
+			# Окно: только мягкое свечение, без огонька поверх рисунка.
+			_add_glow(pos + Vector2(0, -6), color, 2.2)
+			continue
 		var outdoor_post: bool = pos.y >= 500.0 and pos.x > 1000.0
 		if outdoor_post:
 			_rect(self, Vector2(pos.x - 3, pos.y), Vector2(6, GROUND_Y - pos.y), Color("#2a211c"), -4)
@@ -396,20 +429,73 @@ func _build_hanging() -> void:
 
 
 func _build_spikes(x0: float, x1: float) -> void:
+	# Стенки и глубина ямы: земля темнеет книзу, фон сквозь яму не просвечивает.
+	var pit := TextureRect.new()
+	var grad := Gradient.new()
+	grad.set_color(0, Color("#2a1f1a"))
+	grad.set_color(1, Color("#070506"))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 64
+	pit.texture = gt
+	pit.position = Vector2(x0, GROUND_Y + 6)
+	pit.size = Vector2(x1 - x0, SPIKES_Y + 10 - GROUND_Y - 6)
+	pit.stretch_mode = TextureRect.STRETCH_SCALE
+	pit.z_index = -3
+	pit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(pit)
 	_rect(self, Vector2(x0, SPIKES_Y + 10), Vector2(x1 - x0, 300), Color("#0e0b0c"), -3)
-	var spikes := Polygon2D.new()
-	var pts := PackedVector2Array()
-	var x := x0
-	pts.append(Vector2(x0, SPIKES_Y + 12))
-	while x < x1:
-		var w := minf(18.0, x1 - x)
-		pts.append(Vector2(x + w / 2.0, SPIKES_Y - 24))
-		pts.append(Vector2(x + w, SPIKES_Y + 12))
-		x += w
-	spikes.polygon = pts
-	spikes.color = Color("#8c8580")
-	spikes.z_index = -2
-	add_child(spikes)
+	# Заострённые колья с кровью на остриях.
+	var stakes := TextureRect.new()
+	stakes.texture = TILE_STAKES
+	stakes.stretch_mode = TextureRect.STRETCH_TILE
+	stakes.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	stakes.scale = Vector2(STAKE_PX, STAKE_PX)
+	stakes.size = Vector2((x1 - x0) / STAKE_PX, TILE_STAKES.get_height())
+	stakes.position = Vector2(x0, SPIKES_Y + 22 - TILE_STAKES.get_height() * STAKE_PX)
+	stakes.z_index = -2
+	stakes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stakes)
+	# Отсвет снизу, чтобы колья читались в темноте ямы.
+	_add_glow(Vector2((x0 + x1) / 2.0, SPIKES_Y), Color("#a8403a"), 1.6)
+
+
+func _building(path: String, foot: Vector2) -> void:
+	var tex := _art(path)
+	if tex == null:
+		return
+	var sprite := Sprite2D.new()
+	sprite.texture = tex
+	sprite.centered = false
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.scale = Vector2(BUILD_PX, BUILD_PX)
+	sprite.position = foot - Vector2(0, (tex.get_height() - 1) * BUILD_PX)
+	sprite.modulate = Color(0.84, 0.8, 0.78)  # в тон туману
+	sprite.z_index = -8
+	add_child(sprite)
+
+
+func _add_smoke(pos: Vector2) -> void:
+	var p := CPUParticles2D.new()
+	p.position = pos
+	p.amount = 14
+	p.lifetime = 4.0
+	p.direction = Vector2(0.3, -1)
+	p.spread = 12.0
+	p.gravity = Vector2(6, -4)
+	p.initial_velocity_min = 14.0
+	p.initial_velocity_max = 22.0
+	p.scale_amount_min = 5.0
+	p.scale_amount_max = 9.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.75, 0.72, 0.68, 0.35))
+	ramp.set_color(1, Color(0.6, 0.58, 0.56, 0.0))
+	p.color_ramp = ramp
+	p.z_index = -9
+	add_child(p)
 
 
 ## Край ямы, к которому вернётся герой после шипов.
@@ -422,16 +508,10 @@ func _pit_edge(fall_x: float) -> Vector2:
 
 
 func _build_props() -> void:
-	# Дом Гякана.
-	_rect(self, Vector2(60, GROUND_Y - 170), Vector2(240, 170), Color("#8b8275"), -8)
-	_rect(self, Vector2(200, GROUND_Y - 105), Vector2(46, 105), Color("#3a2c22"), -8)  # дверь
-	_rect(self, Vector2(95, GROUND_Y - 130), Vector2(50, 40), Color("#2a2420"), -8)    # окно
-	var roof := Polygon2D.new()
-	roof.polygon = PackedVector2Array([Vector2(40, GROUND_Y - 170), Vector2(320, GROUND_Y - 170), Vector2(180, GROUND_Y - 260)])
-	roof.color = Color("#3e3229")
-	roof.z_index = -8
-	add_child(roof)
-	_add_interactable(Vector2(180, GROUND_Y), "[E] Осмотреть дом", Story.HOUSE, Vector2(160, 120))
+	# Дом Гякана — якутский балаган: наклонные стены в глине, дёрновая крыша, ледяное окно.
+	_building(ART_HOUSE, Vector2(-170, GROUND_Y))
+	_add_smoke(Vector2(181, GROUND_Y - 306))
+	_add_interactable(Vector2(131, GROUND_Y), "[E] Осмотреть дом", Story.HOUSE, Vector2(160, 120))
 
 	# Могила дедушки и покосившийся забор.
 	_rect(self, Vector2(466, GROUND_Y - 70), Vector2(10, 70), Color("#2a2220"), -6)
@@ -449,14 +529,8 @@ func _build_props() -> void:
 	_add_hint(Vector2(1330, GROUND_Y - 300), Story.HINT_ATTACK, 230)
 	_add_hint(Vector2(1600, GROUND_Y - 280), Story.HINT_SANITY, 300)
 
-	# Хижина Карги: полуразрушенная, на заднем плане арены.
-	_rect(self, Vector2(5050, GROUND_Y - 190), Vector2(280, 190), Color("#2f2830"), -8)
-	_rect(self, Vector2(5150, GROUND_Y - 110), Vector2(50, 110), Color("#0d0a0e"), -8)
-	var hut_roof := Polygon2D.new()
-	hut_roof.polygon = PackedVector2Array([Vector2(5030, GROUND_Y - 190), Vector2(5350, GROUND_Y - 190), Vector2(5240, GROUND_Y - 280), Vector2(5120, GROUND_Y - 250)])
-	hut_roof.color = Color("#1f1a21")
-	hut_roof.z_index = -8
-	add_child(hut_roof)
+	# Избушка Карги: покосившийся сруб, гнилая крыша, череп на колу у входа.
+	_building(ART_KARGA_HUT, Vector2(4882, GROUND_Y))
 	# Дверь избушки.
 	var door := _add_interactable(Vector2(HUT_DOOR_X, GROUND_Y), "[E] Войти в избушку", [], Vector2(70, 110))
 	door.interacted.connect(enter_hut)
@@ -824,7 +898,7 @@ func _spawn_player() -> void:
 	player.sprite_sheet = _art(ART_PLAYER_SHEET)
 	player.sprite_texture = _art(ART_PLAYER)
 	add_child(player)
-	player.set_camera_limits(int(WORLD_LEFT), -400, int(WORLD_RIGHT), int(GROUND_Y + 120))
+	player.set_camera_limits(int(WORLD_LEFT), -400, int(WORLD_RIGHT), int(SPIKES_Y + 70))
 	for p in _pending_particles:
 		player.add_child(p)
 	if GameState.has_checkpoint:
