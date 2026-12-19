@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" uid="uid://ctoyb7rnjdjj6" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"kumys"
+display_name = "Кумыс"
+description = "Кисломолочный напиток из кобыльего молока. Возвращает силы в пути."
+type = 0
+stackable = true
+heal_amount = 30
+placeholder_color = Color(0.949, 0.918, 0.827, 1)

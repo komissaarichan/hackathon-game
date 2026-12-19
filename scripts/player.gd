@@ -8,6 +8,11 @@ extends CharacterBody2D
 var can_move: bool = true
 
 
+func _ready() -> void:
+	# По этой группе предметы и враги узнают, что рядом именно герой.
+	add_to_group("player")
+
+
 func _physics_process(_delta: float) -> void:
 	if not can_move:
 		velocity = Vector2.ZERO

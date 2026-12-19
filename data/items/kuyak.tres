@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" uid="uid://ctoyb7rnjdjj6" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"kuyak"
+display_name = "Куяк"
+description = "Пластинчатый доспех. Принимает на себя часть удара."
+type = 2
+stackable = false
+defense_bonus = 4
+placeholder_color = Color(0.541, 0.416, 0.263, 1)

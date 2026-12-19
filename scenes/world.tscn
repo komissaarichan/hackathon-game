@@ -1,6 +1,13 @@
 [gd_scene format=3 uid="uid://coar0w52ewb50"]
 
 [ext_resource type="PackedScene" uid="uid://be8qbmt0fe144" path="res://scenes/player.tscn" id="1_nnsk1"]
+[ext_resource type="Script" uid="uid://bhb5mt7kcrmmt" path="res://scripts/ui/hud.gd" id="2_4mrxx"]
+[ext_resource type="Script" uid="uid://cfxd4gutfqrg5" path="res://scripts/ui/inventory_ui.gd" id="3_7r4gi"]
+[ext_resource type="PackedScene" uid="uid://c12cpi1i05015" path="res://scenes/pickup.tscn" id="4_w7kh3"]
+[ext_resource type="Resource" path="res://data/items/kumys.tres" id="5_e3hyu"]
+[ext_resource type="Resource" path="res://data/items/batyya.tres" id="6_q5onr"]
+[ext_resource type="Resource" path="res://data/items/kuyak.tres" id="7_jhx03"]
+[ext_resource type="Resource" path="res://data/items/father_arrow.tres" id="8_o8fc1"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_rwgxs"]
 size = Vector2(48, 48)
@@ -28,3 +35,28 @@ color = Color(0.1764706, 0.22745098, 0.14117648, 1)
 shape = SubResource("RectangleShape2D_rwgxs")
 
 [node name="Player" parent="." unique_id=1550318516 instance=ExtResource("1_nnsk1")]
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=778541009]
+script = ExtResource("2_4mrxx")
+
+[node name="InventoryUI" type="CanvasLayer" parent="." unique_id=668351567]
+script = ExtResource("3_7r4gi")
+
+[node name="Items" type="Node2D" parent="." unique_id=1165131055]
+
+[node name="Kumys" parent="Items" unique_id=561657750 instance=ExtResource("4_w7kh3")]
+position = Vector2(-160, 60)
+item = ExtResource("5_e3hyu")
+count = 2
+
+[node name="Batyya" parent="Items" unique_id=1274803562 instance=ExtResource("4_w7kh3")]
+position = Vector2(120, 140)
+item = ExtResource("6_q5onr")
+
+[node name="Kuyak" parent="Items" unique_id=1912119340 instance=ExtResource("4_w7kh3")]
+position = Vector2(-220, -150)
+item = ExtResource("7_jhx03")
+
+[node name="FatherArrow" parent="Items" unique_id=213023153 instance=ExtResource("4_w7kh3")]
+position = Vector2(240, -40)
+item = ExtResource("8_o8fc1")

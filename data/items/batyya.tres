@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" uid="uid://ctoyb7rnjdjj6" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"batyya"
+display_name = "Батыйа"
+description = "Якутская пальма: длинный клинок на древке. Оружие боотуров."
+type = 1
+stackable = false
+attack_bonus = 8
+placeholder_color = Color(0.604, 0.643, 0.678, 1)
