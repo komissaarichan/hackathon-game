@@ -4,6 +4,8 @@ extends Area2D
 
 @export var item: ItemData
 @export var count: int = 1
+## Выпить сразу при подборе (бутылка на столе в бою со старухой).
+@export var auto_use := false
 
 var _visual: Node2D
 var _time := 0.0
@@ -67,4 +69,6 @@ func _process(delta: float) -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if item and body.is_in_group("player") and not GameState.is_dead:
 		Inventory.add_item(item, count)
+		if auto_use:
+			Inventory.use_by_id(item.id)
 		queue_free()

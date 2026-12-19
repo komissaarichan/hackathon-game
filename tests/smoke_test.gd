@@ -176,25 +176,25 @@ func _run() -> void:
 	GameState.sanity = 80.0
 	await _wait(0.1)
 	_check("normal look at high sanity", not level.boss._scary_shown)
+	# Бутылка на столе: подобрал — сразу выпил.
+	_check("bottle on the table during fight", level._bottle != null and is_instance_valid(level._bottle))
+	GameState.sanity = 30.0
+	player.global_position = Vector2(level.TABLE_X, 598)
+	await _wait(0.3)
+	_check("bottle drunk at once restores sanity", GameState.sanity > 55.0 and Inventory.count_of(&"otvar") == 0,
+		"sanity=%.0f otvar=%d" % [GameState.sanity, Inventory.count_of(&"otvar")])
+	GameState.hp = GameState.max_hp
 	level.boss.take_hit(10000, 1)
 	_check("boss defeated flag", GameState.boss_defeated)
 	await _wait(2.0)
-	_check("unknown drink appears", level._drink != null)
+	_check("exit unlocked after fight", level._ending_ready)
 
-	# Финал: питьё → знак → выход → тёмный экран.
-	GameState.hp = 40
-	GameState.sanity = 30.0
-	level._drink.interact()
-	_check("drink dialogue", level.dialogue.is_open())
-	level.dialogue._close()
-	await _wait(4.6)
-	_check("drink restores hp and sanity", GameState.hp == GameState.max_hp and GameState.sanity >= 99.0,
-		"hp=%d sanity=%.0f" % [GameState.hp, GameState.sanity])
-	_check("symbol is shown", level.dialogue.is_open() and level._symbol.color.a > 0.5)
-	level.dialogue._close()
+	# Финал: дошёл до выхода — замер, экран темнеет, «Это было лишь начало...».
+	player.global_position = Vector2(level.ROOM_DOOR_X + 200, 598)
 	await _wait(0.2)
-	_check("exit unlocked", level._ending_ready)
-	level._on_room_door()
+	player.global_position = Vector2(level.ROOM_DOOR_X, 598)
+	await _wait(0.3)
+	_check("player freezes at exit", not player.can_move)
 	await _wait(5.5)
 	_check("dark ending screen", level.screens._mode == "ending" and level.screens._dim.color.a > 0.95)
 

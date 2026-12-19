@@ -85,11 +85,15 @@ const SYMBOL_POS := Vector2(6560, 400)
 const ROOM_OTVAR_X := 6450.0
 ## Сколько рассудка в секунду тает во время боя со старухой.
 const FIGHT_SANITY_DRAIN := 0.8
+## Через сколько секунд на столе появляется новая бутылка во время боя.
+const BOTTLE_RESPAWN := 15.0
 
 ## Картинки от художника: положите файл с таким именем — и он появится в игре сам.
 const ART_PLAYER := "res://assets/sprites/gyakan.png"
 const ART_PLAYER_SHEET := "res://assets/sprites/gyakan_sheet.png"
-const ART_CREATURE := "res://assets/sprites/creature.png"
+const ART_CREATURE := "res://assets/sprites/creature_sheet.png"
+const ART_HUT_BG := "res://assets/ui/hut_interior.png"
+const HUT_BG_FLOOR := 0.80  # доля высоты картинки, где стоит герой
 const ART_STARUHA := "res://assets/sprites/staruha.png"
 # Пиксельные версии Карги (если их нет — берутся обычные рисунки).
 const ART_KARGA := "res://assets/sprites/karga_pixel.png"
@@ -131,6 +135,7 @@ var _fight_active := false
 var _ending_ready := false
 var _staruha: Node2D
 var _drink: Node2D
+var _bottle: Area2D
 var _symbol: Polygon2D
 var _fader: ColorRect
 var _bg_layer: CanvasLayer
@@ -677,26 +682,37 @@ func _ambient_particles(color: Color, amount: int, gravity: Vector2, scale_min: 
 func _build_hut_interior() -> void:
 	# Темнота вокруг комнаты, стены из брёвен, потолочная балка.
 	_rect(self, Vector2(ROOM_LEFT - 400, -700), Vector2(ROOM_RIGHT - ROOM_LEFT + 800, 1800), Color("#0b080a"), -20)
-	# Стены до самого потолка — чтобы над комнатой не было пустой черноты.
-	_tiled(self, Vector2(ROOM_LEFT, 60), Vector2(ROOM_RIGHT - ROOM_LEFT, GROUND_Y - 60), TILE_PLANKS, -12, Color(0.55, 0.5, 0.5))
-	_rect(self, Vector2(ROOM_LEFT, 40), Vector2(ROOM_RIGHT - ROOM_LEFT, 26), Color("#241b16"), -10)
-	# Потолочные балки.
-	for bx in range(int(ROOM_LEFT) + 80, int(ROOM_RIGHT), 260):
-		_rect(self, Vector2(bx, 66), Vector2(22, 70), Color("#2b201a"), -10)
-	_rect(self, Vector2(ROOM_LEFT, 136), Vector2(ROOM_RIGHT - ROOM_LEFT, 14), Color("#2b201a"), -10)
-	_solid(ROOM_LEFT, ROOM_RIGHT, GROUND_Y, 500.0, Color("#2a201a"), Color("#4a3a2c"), TILE_PLANKS)
-	_solid(ROOM_LEFT - 60, ROOM_LEFT, -800, 1500, Color("#1a1310"), Color("#1a1310"))
-	_solid(ROOM_RIGHT, ROOM_RIGHT + 60, -800, 1500, Color("#1a1310"), Color("#1a1310"))
+	# Нарисованный интерьер избушки (арт художниц): дверной проём слева, очаг справа.
+	var hut_bg := _art(ART_HUT_BG)
+	if hut_bg:
+		var bg := Sprite2D.new()
+		bg.texture = hut_bg
+		bg.centered = false
+		var k := (ROOM_RIGHT - ROOM_LEFT) / float(hut_bg.get_width())
+		bg.scale = Vector2(k, k)
+		# Линия, по которой ходит герой, — середина нарисованного пола.
+		bg.position = Vector2(ROOM_LEFT, GROUND_Y - HUT_BG_FLOOR * hut_bg.get_height() * k)
+		bg.z_index = -12
+		add_child(bg)
+		_solid(ROOM_LEFT, ROOM_RIGHT, GROUND_Y, 500.0, Color(0, 0, 0, 0), Color(0, 0, 0, 0))
+		# Живой огонь поверх нарисованного очага.
+		_add_glow(Vector2(7300, GROUND_Y - 235), Color("#ff8a3a"), 7.0)
+		_add_glow(Vector2(7300, GROUND_Y - 120), Color("#ff6a2a"), 3.5)
+	else:
+		_tiled(self, Vector2(ROOM_LEFT, 60), Vector2(ROOM_RIGHT - ROOM_LEFT, GROUND_Y - 60), TILE_PLANKS, -12, Color(0.55, 0.5, 0.5))
+		_rect(self, Vector2(ROOM_LEFT, 40), Vector2(ROOM_RIGHT - ROOM_LEFT, 26), Color("#241b16"), -10)
+		_solid(ROOM_LEFT, ROOM_RIGHT, GROUND_Y, 500.0, Color("#2a201a"), Color("#4a3a2c"), TILE_PLANKS)
+		_rect(self, Vector2(7180, GROUND_Y - 90), Vector2(150, 90), Color("#4b4641"), -9)
+		var fire := _rect(self, Vector2(7215, GROUND_Y - 50), Vector2(80, 40), Color("#d9772b"), -8)
+		var flicker := create_tween().set_loops()
+		flicker.tween_property(fire, "modulate:a", 0.55, 0.4)
+		flicker.tween_property(fire, "modulate:a", 1.0, 0.5)
+		_add_glow(Vector2(7255, GROUND_Y - 40), Color("#ff8a3a"), 6.0)
+		_rect(self, Vector2(ROOM_DOOR_X - 25, GROUND_Y - 110), Vector2(50, 110), Color("#120d0b"), -9)
+	_solid(ROOM_LEFT - 60, ROOM_LEFT, -800, 1500, Color("#0b080a"), Color("#0b080a"))
+	_solid(ROOM_RIGHT, ROOM_RIGHT + 60, -800, 1500, Color("#0b080a"), Color("#0b080a"))
 
-	# Окно, очаг, стол.
-	_rect(self, Vector2(6620, 330), Vector2(70, 60), Color("#141c2a"), -10)
-	_rect(self, Vector2(7180, GROUND_Y - 90), Vector2(150, 90), Color("#4b4641"), -9)
-	var fire := _rect(self, Vector2(7215, GROUND_Y - 50), Vector2(80, 40), Color("#d9772b"), -8)
-	var flicker := create_tween().set_loops()
-	flicker.tween_property(fire, "modulate:a", 0.55, 0.4)
-	flicker.tween_property(fire, "modulate:a", 1.0, 0.5)
-	_add_glow(Vector2(7255, GROUND_Y - 40), Color("#ff8a3a"), 6.0)
-	_add_glow(Vector2(6655, 360), Color("#5a7aa8"), 2.2)  # лунный свет из окна
+	# Стол с бутылкой.
 	_rect(self, Vector2(TABLE_X - 60, GROUND_Y - 62), Vector2(120, 10), Color("#5a4232"), -7)
 	_rect(self, Vector2(TABLE_X - 52, GROUND_Y - 52), Vector2(8, 52), Color("#4a3528"), -7)
 	_rect(self, Vector2(TABLE_X + 44, GROUND_Y - 52), Vector2(8, 52), Color("#4a3528"), -7)
@@ -719,7 +735,6 @@ func _build_hut_interior() -> void:
 	# Кувшины, клетка, кольцо на цепи.
 	_vase(Vector2(6510, GROUND_Y), 1.0)
 	_vase(Vector2(6545, GROUND_Y), 0.7)
-	_vase(Vector2(7370, GROUND_Y), 1.2)
 	_cage(Vector2(6880, GROUND_Y))
 	for k in 20:
 		_rect(self, Vector2(7110 + (0 if k % 2 == 0 else -2), 150 + k * 9), Vector2(4 if k % 2 == 0 else 8, 10), Color("#1c1716"), -8)
@@ -741,9 +756,19 @@ func _build_hut_interior() -> void:
 	add_child(_symbol)
 
 	# Дверь изнутри: попытка уйти запускает разговор и бой; после — финал.
-	_rect(self, Vector2(ROOM_DOOR_X - 25, GROUND_Y - 110), Vector2(50, 110), Color("#120d0b"), -9)
 	var exit_door := _add_interactable(Vector2(ROOM_DOOR_X, GROUND_Y), "[E] Выйти", [], Vector2(70, 110))
 	exit_door.interacted.connect(_on_room_door)
+	var exit_area := Area2D.new()
+	exit_area.collision_layer = 0
+	exit_area.collision_mask = 2
+	var es := CollisionShape2D.new()
+	var er := RectangleShape2D.new()
+	er.size = Vector2(60, 140)
+	es.shape = er
+	es.position = Vector2(ROOM_DOOR_X, GROUND_Y - 70)
+	exit_area.add_child(es)
+	add_child(exit_area)
+	exit_area.body_entered.connect(_on_exit_area)
 
 	# Отвар у входа — пригодится в бою.
 	var pickup := PickupScript.new()
@@ -869,8 +894,6 @@ func _on_room_door() -> void:
 		finish_demo()
 	elif _fight_active:
 		Inventory.message.emit("Дверь не поддаётся!")
-	elif GameState.boss_defeated:
-		Inventory.message.emit("Сначала стоит осмотреться.")
 	elif not _fight_started:
 		# Гякан хочет уйти — старуха не отпускает. После её слов начинается бой.
 		dialogue.show_lines(Story.STARUHA_LEAVE)
@@ -894,64 +917,56 @@ func start_boss_fight() -> void:
 	hud.show_boss(boss)
 	boss.activate()
 	_fight_active = true
+	_spawn_bottle()
 	Inventory.message.emit("Старуха сбрасывает человеческий облик!")
 
 
 func _on_boss_died() -> void:
 	_fight_active = false
+	if _bottle and is_instance_valid(_bottle):
+		_bottle.queue_free()
 	await get_tree().create_timer(1.5).timeout
-	Inventory.message.emit("В избушке стало тихо.")
-	# На столе — неизвестное питьё.
-	_drink = _add_interactable(Vector2(TABLE_X, GROUND_Y), "[E] Неизвестное питьё", Story.DRINK, Vector2(120, 100))
-	_drink.once = true
-	_rect(_drink, Vector2(-9, -78), Vector2(18, 16), Color("#6b4a3a"))
-	_drink.interacted.connect(_on_drink_started)
-
-
-func _on_drink_started() -> void:
-	dialogue.finished.connect(_after_drink, CONNECT_ONE_SHOT)
-
-
-## Питьё восстанавливает здоровье и рассудок, затем Гякан замечает знак.
-func _after_drink() -> void:
-	for child in _drink.get_children():
-		if child is ColorRect:
-			child.visible = false
-	var tween := create_tween().set_parallel()
-	tween.tween_method(func(v: float): GameState.sanity = v, GameState.sanity, GameState.max_sanity, 2.5)
-	tween.tween_method(func(v: float): GameState.hp = int(v), float(GameState.hp), float(GameState.max_hp), 2.5)
-	await tween.finished
-	await show_symbol()
-
-
-## Камера показывает знак Нижнего мира на стене.
-func show_symbol() -> void:
-	player.can_move = false
+	# Знак Нижнего мира проступает на стене, путь к выходу свободен.
 	var glow := create_tween()
 	glow.tween_property(_symbol, "color:a", 0.95, 1.5)
-	var cam := Camera2D.new()
-	cam.position_smoothing_enabled = true
-	cam.position_smoothing_speed = 3.0
-	cam.global_position = player.camera.get_screen_center_position()
-	add_child(cam)
-	cam.make_current()
-	cam.global_position = SYMBOL_POS + Vector2(0, 80)
-	await get_tree().create_timer(1.6).timeout
 	var pulse := create_tween().set_loops()
 	pulse.tween_property(_symbol, "scale", Vector2(1.12, 1.12), 0.7)
 	pulse.tween_property(_symbol, "scale", Vector2(1.0, 1.0), 0.7)
-	dialogue.show_lines(Story.SYMBOL)
-	await dialogue.finished
-	player.camera.make_current()
-	cam.queue_free()
-	player.can_move = true
 	_ending_ready = true
-	Inventory.message.emit("Пора уходить.")
+	Inventory.message.emit("В избушке стало тихо. Пора уходить.")
+
+
+## Бутылка на столе во время боя: Гякан хватает её и сразу пьёт — рассудок восстанавливается.
+## Если её выпили, через BOTTLE_RESPAWN секунд на столе появляется новая.
+func _spawn_bottle() -> void:
+	if not _fight_active:
+		return
+	_bottle = PickupScript.new()
+	_bottle.item = OTVAR
+	_bottle.auto_use = true
+	_bottle.position = Vector2(TABLE_X, GROUND_Y - 62)
+	add_child(_bottle)
+	_bottle.tree_exited.connect(_on_bottle_taken)
+
+
+func _on_bottle_taken() -> void:
+	if not _fight_active or not is_inside_tree():
+		return
+	await get_tree().create_timer(BOTTLE_RESPAWN).timeout
+	_spawn_bottle()
+
+
+## Дошёл до двери после боя — выходит сам, без кнопки.
+func _on_exit_area(body: Node2D) -> void:
+	if _ending_ready and body.is_in_group("player") and player.can_move:
+		finish_demo()
 
 
 ## Гякан выходит из избушки — экран темнеет, «Это было лишь начало...».
 func finish_demo() -> void:
+	# Гякан замирает у выхода, экран медленно темнеет.
 	player.can_move = false
+	player.velocity = Vector2.ZERO
 	screens.show_ending()
 
 

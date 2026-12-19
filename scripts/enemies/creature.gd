@@ -29,6 +29,8 @@ const SIZE := Vector2(72, 60)
 
 var hp := 0
 var dir := -1
+var _sprite: Sprite2D
+var _anim_t := 0.0
 var _flash := 0.0
 var _stun := 0.0
 var _dead := false
@@ -57,10 +59,15 @@ func _ready() -> void:
 	if sprite_texture:
 		var sprite := Sprite2D.new()
 		sprite.texture = sprite_texture
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		# Лист из 3 кадров (рисунки ежа-существа): шаг, шаг с открытой пастью, профиль.
+		if sprite_texture.get_width() >= sprite_texture.get_height() * 2:
+			sprite.hframes = 3
 		var s := (SIZE.y + 24.0) / float(sprite_texture.get_height())
 		sprite.scale = Vector2(s, s)
 		sprite.position = Vector2(0, -(SIZE.y + 24.0) / 2.0)
 		_visual.add_child(sprite)
+		_sprite = sprite
 	else:
 		var body := ColorRect.new()
 		body.size = SIZE
@@ -129,6 +136,7 @@ func _physics_process(delta: float) -> void:
 			body.call("take_damage", contact_damage, contact_sanity, global_position.x)
 
 	_visual.scale.x = -1.0 if dir > 0 else 1.0
+	_animate(delta)
 	_visual.modulate = Color(2, 2, 2) if _flash > 0.0 else Color.WHITE
 
 
@@ -190,3 +198,17 @@ func _die() -> void:
 	tween.tween_property(self, "modulate", Color(1, 1, 1, 0), 0.35)
 	tween.tween_callback(queue_free)
 	collision_layer = 0
+
+
+func _animate(delta: float) -> void:
+	if _sprite == null or _sprite.hframes < 3:
+		return
+	var speed := absf(velocity.x)
+	if speed < 5.0:
+		_sprite.frame = 2
+		_sprite.position.y = -(SIZE.y + 24.0) / 2.0
+		return
+	_anim_t += delta * (9.0 if speed > patrol_speed + 5.0 else 5.0)
+	_sprite.frame = int(_anim_t) % 2
+	# Переваливается при ходьбе.
+	_sprite.position.y = -(SIZE.y + 24.0) / 2.0 - absf(sin(_anim_t * PI)) * 4.0
