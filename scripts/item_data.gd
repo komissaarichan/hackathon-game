@@ -14,6 +14,8 @@ enum Type { CONSUMABLE, WEAPON, ARMOR, KEY }
 @export var stackable: bool = true
 ## Сколько здоровья восстанавливает (для расходников).
 @export var heal_amount: int = 0
+## Сколько рассудка восстанавливает (для расходников).
+@export var sanity_amount: float = 0.0
 ## Бонус к атаке (для оружия).
 @export var attack_bonus: int = 0
 ## Бонус к защите (для брони).

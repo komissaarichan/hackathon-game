@@ -9,6 +9,11 @@ signal message(text: String)
 var slots: Array[Dictionary] = []
 
 
+func clear() -> void:
+	slots.clear()
+	changed.emit()
+
+
 func add_item(item: ItemData, count: int = 1) -> void:
 	if item.stackable:
 		var index := find_slot(item.id)
@@ -49,6 +54,15 @@ func count_of(item_id: StringName) -> int:
 	return slots[index].count if index != -1 else 0
 
 
+## Быстрое использование по id (клавиши 1 и 2 в бою).
+func use_by_id(item_id: StringName) -> void:
+	var index := find_slot(item_id)
+	if index == -1:
+		message.emit("Нет припасов.")
+		return
+	use_at(index)
+
+
 ## Использовать предмет из ячейки. Возвращает текст результата для интерфейса.
 func use_at(index: int) -> String:
 	if index < 0 or index >= slots.size():
@@ -57,17 +71,27 @@ func use_at(index: int) -> String:
 	var text := ""
 	match item.type:
 		ItemData.Type.CONSUMABLE:
-			if GameState.hp >= GameState.max_hp:
-				text = "Здоровье и так полное."
+			var needs_hp := item.heal_amount > 0 and GameState.hp < GameState.max_hp
+			var needs_sanity := item.sanity_amount > 0.0 and GameState.sanity < GameState.max_sanity
+			if not needs_hp and not needs_sanity:
+				text = "Сейчас это не нужно."
 			else:
-				GameState.heal(item.heal_amount)
+				if item.heal_amount > 0:
+					GameState.heal(item.heal_amount)
+				if item.sanity_amount > 0.0:
+					GameState.restore_sanity(item.sanity_amount)
 				remove_at(index)
-				text = "%s: +%d к здоровью." % [item.display_name, item.heal_amount]
+				var parts: PackedStringArray = []
+				if item.heal_amount > 0:
+					parts.append("+%d к здоровью" % item.heal_amount)
+				if item.sanity_amount > 0.0:
+					parts.append("+%d к рассудку" % int(item.sanity_amount))
+				text = "%s: %s." % [item.display_name, ", ".join(parts)]
 		ItemData.Type.WEAPON, ItemData.Type.ARMOR:
 			GameState.equip(item)
 			changed.emit()
 			text = "Экипировано: %s." % item.display_name
 		_:
-			text = "Это нельзя использовать. Но выбрасывать тоже не стоит."
+			text = "Это нельзя использовать."
 	message.emit(text)
 	return text

@@ -1,54 +1,60 @@
 extends Area2D
-## Предмет, лежащий на карте. Подойди и нажми E, чтобы подобрать.
-## В инспекторе укажи item (файл из data/items/) и количество.
+## Припас на земле (кумыс, отвар). Подбирается сам, когда герой касается его.
+## Собирается из кода, поэтому сцена не нужна: level.gd создаёт его через new().
 
 @export var item: ItemData
 @export var count: int = 1
 
-var _player_near := false
-
-@onready var _sprite: Sprite2D = $Sprite
-@onready var _placeholder: ColorRect = $Placeholder
-@onready var _prompt: Label = $Prompt
+var _visual: Node2D
+var _time := 0.0
 
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
-	_prompt.visible = false
-	_update_visual()
+	collision_layer = 0
+	collision_mask = 2
+	monitorable = false
 
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 18.0
+	shape.shape = circle
+	shape.position = Vector2(0, -14)
+	add_child(shape)
 
-func _update_visual() -> void:
-	if item == null:
-		return
-	# Если художник уже нарисовал иконку — показываем её, иначе цветной квадрат.
-	if item.icon:
-		_sprite.texture = item.icon
-		_sprite.visible = true
-		_placeholder.visible = false
+	_visual = Node2D.new()
+	_visual.position = Vector2(0, -14)
+	add_child(_visual)
+
+	if item and item.icon:
+		var sprite := Sprite2D.new()
+		sprite.texture = item.icon
+		var s := 26.0 / maxf(item.icon.get_width(), item.icon.get_height())
+		sprite.scale = Vector2(s, s)
+		_visual.add_child(sprite)
 	else:
-		_sprite.visible = false
-		_placeholder.visible = true
-		_placeholder.color = item.placeholder_color
-	var suffix := " ×%d" % count if count > 1 else ""
-	_prompt.text = "[E] %s%s" % [item.display_name, suffix]
+		# Светящийся «огонёк» — по концепт-документу расходники должны быть заметны.
+		var glow := ColorRect.new()
+		glow.size = Vector2(26, 26)
+		glow.position = Vector2(-13, -13)
+		glow.color = Color(item.placeholder_color if item else Color.WHITE, 0.25)
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_visual.add_child(glow)
+		var flask := ColorRect.new()
+		flask.size = Vector2(12, 16)
+		flask.position = Vector2(-6, -8)
+		flask.color = item.placeholder_color if item else Color.WHITE
+		flask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_visual.add_child(flask)
+
+	body_entered.connect(_on_body_entered)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _player_near and item and event.is_action_pressed("interact"):
-		Inventory.add_item(item, count)
-		get_viewport().set_input_as_handled()
-		queue_free()
+func _process(delta: float) -> void:
+	_time += delta
+	_visual.position.y = -14.0 + sin(_time * 3.0) * 4.0
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_player_near = true
-		_prompt.visible = true
-
-
-func _on_body_exited(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_player_near = false
-		_prompt.visible = false
+	if item and body.is_in_group("player") and not GameState.is_dead:
+		Inventory.add_item(item, count)
+		queue_free()

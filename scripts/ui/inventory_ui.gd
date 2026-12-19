@@ -24,6 +24,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("inventory"):
+		if not _panel.visible and (get_tree().paused or GameState.is_dead):
+			return
 		toggle()
 		get_viewport().set_input_as_handled()
 	elif _panel.visible and event.is_action_pressed("ui_cancel"):
@@ -125,7 +127,7 @@ func _build() -> void:
 	root.add_child(_stats_label)
 
 	var hint := Label.new()
-	hint.text = "[I] / [Esc] — закрыть    Двойной клик или Enter — использовать"
+	hint.text = "[I] / [Esc] — закрыть    Двойной клик или Enter — использовать    1 / 2 — быстро выпить"
 	hint.modulate = Color(1, 1, 1, 0.6)
 	root.add_child(hint)
 
@@ -165,8 +167,8 @@ func _refresh_stats() -> void:
 		return
 	var weapon_name := GameState.weapon.display_name if GameState.weapon else "нет"
 	var armor_name := GameState.armor.display_name if GameState.armor else "нет"
-	_stats_label.text = "Здоровье: %d/%d    Атака: %d    Защита: %d    Оружие: %s    Доспех: %s" % [
-		GameState.hp, GameState.max_hp, GameState.get_attack(), GameState.get_defense(),
+	_stats_label.text = "Здоровье: %d/%d    Рассудок: %d%%    Урон: %d    Оружие: %s    Доспех: %s" % [
+		GameState.hp, GameState.max_hp, int(GameState.sanity), GameState.get_attack(),
 		weapon_name, armor_name]
 
 
@@ -177,7 +179,9 @@ func _show_details(index: int) -> void:
 	_name_label.text = item.display_name
 	var details := "%s\n\n%s" % [item.type_name(), item.description]
 	if item.heal_amount > 0:
-		details += "\n\nВосстанавливает: %d" % item.heal_amount
+		details += "\n\nЗдоровье: +%d" % item.heal_amount
+	if item.sanity_amount > 0.0:
+		details += "\n\nРассудок: +%d" % int(item.sanity_amount)
 	if item.attack_bonus > 0:
 		details += "\n\nАтака: +%d" % item.attack_bonus
 	if item.defense_bonus > 0:

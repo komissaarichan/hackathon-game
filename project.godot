@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Боотур"
-run/main_scene="res://scenes/world.tscn"
+config/name="Путь Гякана"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 
