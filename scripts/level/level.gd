@@ -25,56 +25,59 @@ const KUMYS := preload("res://data/items/kumys.tres")
 const OTVAR := preload("res://data/items/otvar.tres")
 
 const GROUND_Y := 600.0
-const WORLD_LEFT := -400.0
-const WORLD_RIGHT := 5400.0
+const WORLD_LEFT := -600.0
+const WORLD_RIGHT := 5800.0  # дальше на панораме глухая стена избушки
 ## Глубина ям: на дне шипы. Коснулся — урон, и Гякан возвращается к краю ямы.
 const SPIKES_Y := 690.0
 const SPIKE_DAMAGE := 20
 const SPIKE_SANITY := 8.0
-const START_POS := Vector2(400, GROUND_Y)
+const START_POS := Vector2(-40, GROUND_Y)
+
+## Нарисованный уровень (панорама художниц, IMG_2831.psd): двор с балаганом и могилой →
+## тёмный лес → избушка Карги. Картинка уменьшена в PAINT_SCALE раз и разрезана на куски.
+const LEVEL_DIR := "res://assets/level/"
+const PAINT_SCALE := 0.43
+const PAINT_ORIGIN := Vector2(-600, -62)   # где в мире левый верхний угол панорамы
+const PAINT_CHUNKS := 4
 
 # --- Карта уровня ---------------------------------------------------------------
-# Земля: [начало x, конец x, верх y]. Между отрезками — пропасти.
+# Земля: [начало x, конец x, верх y]. Между отрезками — ямы с кольями.
 const GROUND := [
-	[-400, 1950, 600],     # двор и опушка
-	[2070, 2300, 600],
-	[2300, 2550, 540],     # уступ
-	[2780, 3400, 600],
-	[3520, 5400, 600],     # глубь леса и хижина
+	[-600, 1580, 600],     # двор и опушка
+	[1720, 2710, 600],     # лес
+	[2880, 5960, 600],     # глубь леса и избушка
 ]
 # Парящие платформы: [начало x, конец x, верх y].
-const PLATFORMS := [
-	[2610, 2720, 560],
-	[2980, 3120, 520],
-]
+const PLATFORMS := []
 # Враги: [x, y земли, выпадающий предмет или null].
 # Каждый обходит участок ±170 px от своей точки и разворачивается у обрывов.
 const ENEMIES := [
-	[1790, 600, null],      # ходит у края первой пропасти
-	[2190, 600, null],      # между пропастью и уступом
-	[3260, 600, "otvar"],   # у обрыва перед третьей пропастью
-	[3880, 600, null],
-	[4160, 600, "kumys"],
+	[1350, 600, null],      # у края первой ямы
+	[1950, 600, null],
+	[2550, 600, "otvar"],   # перед большой ямой
+	[3350, 600, null],
+	[3900, 600, "kumys"],
+	[4600, 600, null],
 ]
 # Припасы: [x, y, "kumys" | "otvar"].
 const PICKUPS := [
-	[760, 600, "kumys"],
-	[2440, 540, "otvar"],
-	[3050, 520, "kumys"],
-	[3700, 600, "otvar"],
+	[300, 600, "kumys"],
+	[2150, 600, "otvar"],
+	[3150, 600, "kumys"],
+	[3650, 600, "otvar"],
 ]
 # Тёмные зоны: [начало x, конец x, потеря рассудка в секунду, затемнение].
 const DARK_ZONES := [
-	[1400, 4300, 0.9, 0.12],   # весь лес понемногу давит на разум
-	[2070, 2550, 5.0, 0.35],
-	[3520, 4000, 6.0, 0.42],
-	[4500, 5400, 1.5, 0.15],   # поляна у избушки
+	[650, 5100, 0.9, 0.05],    # весь лес понемногу давит на разум
+	[1500, 1900, 5.0, 0.2],
+	[3500, 4000, 6.0, 0.25],
+	[5100, 5960, 1.5, 0.08],   # поляна у избушки
 ]
 # Сэргэ — контрольные точки.
-const CHECKPOINTS := [1320, 3600, 4420]
+const CHECKPOINTS := [900, 3000, 4300]
 
 # Избушка снаружи (дверь) и внутри (отдельная комната справа от мира).
-const HUT_DOOR_X := 5175.0
+const HUT_DOOR_X := 5570.0
 const ROOM_LEFT := 6200.0
 const ROOM_RIGHT := 7400.0
 const ROOM_SPAWN := Vector2(6340, GROUND_Y)
@@ -117,18 +120,12 @@ const GLOW := preload("res://assets/tiles/glow.png")
 const PIXEL := 2.0
 ## Факелы и фонари: [x, y, цвет]. Тёплый свет в холодном лесу.
 const LIGHTS := [
-	[-183, 408, "#cfe6ff", "window"],     # ледяное окно балагана
-	[471, 520, "#ffc070"],     # свеча у могилы
-	[1300, 500, "#ffb45a"],
-	[1880, 500, "#ff9a4a"],
-	[2480, 440, "#ff9a4a"],
-	[3150, 500, "#ff9a4a"],
-	[3640, 500, "#ffb45a"],
-	[4420, 500, "#ffb45a"],
-	[5035, 435, "#ffcf7a", "window"],    # окно избушки снаружи
+	[-105, 585, "#ffc070"],              # свеча у могилы
+	[5777, 410, "#ffb050", "window"],    # окна избушки
 ]
 
 var player: PlayerScript
+var _painted := false
 var boss: KargaScript
 var hud: HudScript
 var dialogue: DialogueScript
@@ -156,7 +153,11 @@ var _pending_particles: Array[CPUParticles2D] = []
 func _ready() -> void:
 	Sfx.music("music_forest", -13.0)
 	Sfx.ambience("amb_forest", -10.0)
-	_build_backgrounds()
+	_painted = ResourceLoader.exists(LEVEL_DIR + "bg_0.png")
+	if _painted:
+		_build_painted()
+	else:
+		_build_backgrounds()
 	_build_terrain()
 	_build_props()
 	_build_zones()
@@ -288,6 +289,32 @@ func _build_backgrounds() -> void:
 		x += step
 
 
+## Панорама художниц: фон с землёй позади героя и деревья-кусты переднего плана перед ним.
+func _build_painted() -> void:
+	var x := PAINT_ORIGIN.x
+	for i in PAINT_CHUNKS:
+		var bg_tex: Texture2D = load(LEVEL_DIR + "bg_%d.png" % i)
+		var bg := Sprite2D.new()
+		bg.texture = bg_tex
+		bg.centered = false
+		bg.position = Vector2(x, PAINT_ORIGIN.y)
+		bg.z_index = -30
+		add_child(bg)
+		var fg_path := LEVEL_DIR + "fg_%d.png" % i
+		if ResourceLoader.exists(fg_path):
+			var fg := Sprite2D.new()
+			fg.texture = load(fg_path)
+			fg.centered = false
+			fg.position = bg.position
+			fg.z_index = 15
+			fg.modulate = Color(1, 1, 1, 0.94)
+			add_child(fg)
+		x += bg_tex.get_width()
+	# Туман в лесу поверх картинки.
+	for fx_x in [1200.0, 2200.0, 3200.0, 4200.0, 5100.0]:
+		_add_fog(Vector2(fx_x, GROUND_Y - 160))
+
+
 func _add_fog(pos: Vector2) -> void:
 	var p := CPUParticles2D.new()
 	p.position = pos
@@ -319,10 +346,21 @@ func _process(_delta: float) -> void:
 
 ## Фон сдвигается медленнее мира и темнеет к глубине леса.
 func _update_background() -> void:
-	if _bg == null or player == null:
+	if player == null:
 		return
-	var view := get_viewport().get_visible_rect().size
 	var cam_x := player.camera.get_screen_center_position().x
+	if _bg:
+		_update_far_bg(cam_x)
+	# Частицы: светлячки и листья — в лесу, угольки — в избушке.
+	var in_forest := cam_x > 650.0 and cam_x < 5600.0 and not _in_hut
+	if _fireflies:
+		_fireflies.emitting = in_forest
+		_petals.emitting = in_forest
+		_embers.emitting = _in_hut
+
+
+func _update_far_bg(cam_x: float) -> void:
+	var view := get_viewport().get_visible_rect().size
 	var travel := (WORLD_RIGHT - WORLD_LEFT) * BG_PARALLAX
 	_bg.size = Vector2(view.x + travel, view.y)
 	_bg.position = Vector2(-clampf(cam_x - WORLD_LEFT, 0.0, WORLD_RIGHT - WORLD_LEFT) * BG_PARALLAX, 0)
@@ -336,20 +374,18 @@ func _update_background() -> void:
 		_far_trunks.modulate.a = t * (1.0 - t2 * 0.6)
 	if _haze:
 		_haze.modulate = Color(0.95, 0.75, 0.6, 0.35).lerp(Color(0.45, 0.85, 0.9, 0.55), t).lerp(Color(0.55, 0.35, 0.6, 0.5), t2)
-	# Частицы: светлячки и листья — в лесу, угольки — в избушке.
-	var in_forest := cam_x > 1300.0 and cam_x < 5400.0 and not _in_hut
-	if _fireflies:
-		_fireflies.emitting = in_forest
-		_petals.emitting = in_forest
-		_embers.emitting = _in_hut
 
 
 func _build_terrain() -> void:
 	for g in GROUND:
 		var colors := _zone_colors(float(g[0]) + 1.0)
 		var yard: bool = float(g[0]) < 1400.0
-		_solid(g[0], g[1], g[2], 500.0, colors[1], colors[2],
-			TILE_EARTH if yard else TILE_STONE, TILE_GRASS if yard else TILE_MOSS)
+		if _painted:
+			# Земля нарисована на панораме — здесь только невидимая опора.
+			_solid(g[0], g[1], g[2], 500.0, Color(0, 0, 0, 0), Color(0, 0, 0, 0))
+		else:
+			_solid(g[0], g[1], g[2], 500.0, colors[1], colors[2],
+				TILE_EARTH if yard else TILE_STONE, TILE_GRASS if yard else TILE_MOSS)
 	for p in PLATFORMS:
 		_solid(p[0], p[1], p[2], 18.0, Color("#3a2e26"), Color("#55604a"), TILE_STONE, TILE_MOSS)
 	# Ямы с шипами — в каждом разрыве между участками земли.
@@ -362,7 +398,8 @@ func _build_terrain() -> void:
 	_solid(WORLD_LEFT - 60, WORLD_LEFT, -800, 1500, Color.BLACK, Color.BLACK)
 	_solid(WORLD_RIGHT, WORLD_RIGHT + 60, -800, 1500, Color.BLACK, Color.BLACK)
 	_build_lights()
-	_build_hanging()
+	if not _painted:
+		_build_hanging()
 
 
 ## Тёплые огни: столб с фонарём, пламя и мягкое свечение.
@@ -430,7 +467,25 @@ func _build_hanging() -> void:
 		x += rng.randf_range(260.0, 520.0)
 
 
+const PIT_OPENING := Vector2(33, 425)   # края провала на рисунке ямы (px)
+
 func _build_spikes(x0: float, x1: float) -> void:
+	var pit_tex := _art(LEVEL_DIR + "pit.png")
+	if _painted and pit_tex:
+		# Нарисованный провал с кольями: растягиваем так, чтобы края совпали с краями ямы.
+		var pit := Sprite2D.new()
+		pit.texture = pit_tex
+		pit.centered = false
+		var sx := (x1 - x0 + 50.0) / (PIT_OPENING.y - PIT_OPENING.x)
+		var mid := (PIT_OPENING.x + PIT_OPENING.y) / 2.0
+		pit.scale = Vector2(sx, 0.55)
+		pit.position = Vector2((x0 + x1) / 2.0 - mid * sx, GROUND_Y - 6.0)
+		pit.z_index = -3
+		add_child(pit)
+		# Красноватый отсвет на кольях и бледная кромка — чтобы яма читалась в тёмном лесу.
+		_add_glow(Vector2((x0 + x1) / 2.0, GROUND_Y + 95.0), Color("#b0403a"), 2.2)
+		_rect(self, Vector2(x0 - 22.0, GROUND_Y - 3.0), Vector2(x1 - x0 + 44.0, 3.0), Color(0.75, 0.7, 0.65, 0.35), -2)
+		return
 	# Стенки и глубина ямы: земля темнеет книзу, фон сквозь яму не просвечивает.
 	var pit := TextureRect.new()
 	var grad := Gradient.new()
@@ -511,28 +566,31 @@ func _pit_edge(fall_x: float) -> Vector2:
 
 func _build_props() -> void:
 	# Дом Гякана — якутский балаган: наклонные стены в глине, дёрновая крыша, ледяное окно.
-	_building(ART_HOUSE, Vector2(-360, GROUND_Y), 3.0)  # тот же пиксель, что у героя
-	_add_smoke(Vector2(84, GROUND_Y - 456))
-	_add_interactable(Vector2(6, GROUND_Y), "[E] Осмотреть дом", Story.HOUSE, Vector2(160, 120))
+	if not _painted:
+		_building(ART_HOUSE, Vector2(-360, GROUND_Y), 3.0)  # тот же пиксель, что у героя
+		_add_smoke(Vector2(84, GROUND_Y - 456))
+	_add_interactable(Vector2(-437, GROUND_Y), "[E] Осмотреть дом", Story.HOUSE, Vector2(160, 120))
 
-	# Могила дедушки и покосившийся забор.
-	_rect(self, Vector2(466, GROUND_Y - 70), Vector2(10, 70), Color("#2a2220"), -6)
-	_rect(self, Vector2(448, GROUND_Y - 52), Vector2(46, 9), Color("#2a2220"), -6)
-	_rect(self, Vector2(452, GROUND_Y - 14), Vector2(38, 14), Color("#4a3f36"), -6)
-	for i in 6:
-		_rect(self, Vector2(520 + i * 36, GROUND_Y - 48), Vector2(6, 48), Color("#5a4c40"), -7)
-	_rect(self, Vector2(520, GROUND_Y - 38), Vector2(200, 6), Color("#5a4c40"), -7)
-	_add_interactable(Vector2(471, GROUND_Y), "[E] Могила дедушки", Story.GRAVE_AGAIN, Vector2(90, 100))
+	# Могила дедушки и покосившийся забор (на панораме они уже нарисованы).
+	if not _painted:
+		_rect(self, Vector2(466, GROUND_Y - 70), Vector2(10, 70), Color("#2a2220"), -6)
+		_rect(self, Vector2(448, GROUND_Y - 52), Vector2(46, 9), Color("#2a2220"), -6)
+		_rect(self, Vector2(452, GROUND_Y - 14), Vector2(38, 14), Color("#4a3f36"), -6)
+		for i in 6:
+			_rect(self, Vector2(520 + i * 36, GROUND_Y - 48), Vector2(6, 48), Color("#5a4c40"), -7)
+		_rect(self, Vector2(520, GROUND_Y - 38), Vector2(200, 6), Color("#5a4c40"), -7)
+	_add_interactable(Vector2(-151, GROUND_Y), "[E] Могила дедушки", Story.GRAVE_AGAIN, Vector2(90, 100))
 
 	# Подсказки управления.
-	_add_hint(Vector2(560, GROUND_Y - 250), Story.HINT_MOVE, 230)
-	_add_hint(Vector2(820, GROUND_Y - 300), Story.HINT_ITEMS, 230)
-	_add_hint(Vector2(1080, GROUND_Y - 250), Story.HINT_DASH, 230)
-	_add_hint(Vector2(1330, GROUND_Y - 300), Story.HINT_ATTACK, 230)
-	_add_hint(Vector2(1600, GROUND_Y - 280), Story.HINT_SANITY, 300)
+	_add_hint(Vector2(60, GROUND_Y - 250), Story.HINT_MOVE, 230)
+	_add_hint(Vector2(330, GROUND_Y - 300), Story.HINT_ITEMS, 230)
+	_add_hint(Vector2(600, GROUND_Y - 250), Story.HINT_DASH, 230)
+	_add_hint(Vector2(870, GROUND_Y - 250), Story.HINT_ATTACK, 230)
+	_add_hint(Vector2(1120, GROUND_Y - 300), Story.HINT_SANITY, 300)
 
 	# Избушка Карги: покосившийся сруб, гнилая крыша, череп на колу у входа.
-	_building(ART_KARGA_HUT, Vector2(4882, GROUND_Y))
+	if not _painted:
+		_building(ART_KARGA_HUT, Vector2(HUT_DOOR_X - 293, GROUND_Y))
 	# Дверь избушки.
 	var door := _add_interactable(Vector2(HUT_DOOR_X, GROUND_Y), "[E] Войти в избушку", [], Vector2(70, 110))
 	door.interacted.connect(enter_hut)
@@ -660,13 +718,39 @@ func _build_atmosphere() -> void:
 	haze_layer.add_child(_haze)
 
 	# 3. Светлые стволы в туманной глубине леса (медленный параллакс).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33
+	if not _painted:
+		_build_far_trunks(rng)
+
+	# 4. Лучи света сквозь кроны.
+	_build_rays(rng)
+
+	# 5. Тёмные заросли на переднем плане (на панораме они уже нарисованы).
+	if not _painted:
+		for g in GROUND:
+			var gx: float = float(g[0]) + rng.randf_range(40.0, 200.0)
+			while gx < float(g[1]) - 60.0:
+				if gx > 1300.0:
+					_add_bush(Vector2(gx, float(g[2]) + 6.0), rng)
+				gx += rng.randf_range(260.0, 520.0)
+
+	# 6. Частицы: светлячки, падающие красные листья, угольки в избушке.
+	_fireflies = _ambient_particles(Color(0.6, 1.0, 0.85), 26, Vector2(0, -6), 1.0, 2.5)
+	_petals = _ambient_particles(Color(0.75, 0.15, 0.2), 18, Vector2(0, 40), 3.0, 4.0)
+	_petals.angular_velocity_min = -180.0
+	_petals.angular_velocity_max = 180.0
+	_petals.direction = Vector2(0.4, 1.0)
+	_embers = _ambient_particles(Color(1.0, 0.6, 0.25), 30, Vector2(0, -30), 1.5, 3.0)
+	_embers.emitting = false
+
+
+func _build_far_trunks(rng: RandomNumberGenerator) -> void:
 	var far := Parallax2D.new()
 	far.scroll_scale = Vector2(0.45, 1.0)
 	far.z_index = -16
 	add_child(far)
 	_far_trunks = far
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 33
 	var x := 1400.0 * 0.45
 	while x < 4600.0 * 0.45:
 		var w := rng.randf_range(18.0, 46.0)
@@ -674,8 +758,9 @@ func _build_atmosphere() -> void:
 		_rect(far, Vector2(x, -500), Vector2(w, 1100), trunk_color)
 		x += rng.randf_range(45.0, 110.0)
 
-	# 4. Лучи света сквозь кроны.
-	for rx in [1750.0, 2350.0, 2950.0, 3450.0, 4050.0]:
+
+func _build_rays(rng: RandomNumberGenerator) -> void:
+	for rx in [1150.0, 2050.0, 3150.0, 3850.0, 4650.0]:
 		var ray := Polygon2D.new()
 		ray.polygon = PackedVector2Array([Vector2(0, -350), Vector2(70, -350), Vector2(260, GROUND_Y), Vector2(110, GROUND_Y)])
 		ray.position = Vector2(rx, 0)
@@ -688,23 +773,6 @@ func _build_atmosphere() -> void:
 		var pulse := create_tween().set_loops()
 		pulse.tween_property(ray, "color:a", 0.13, rng.randf_range(2.0, 3.5))
 		pulse.tween_property(ray, "color:a", 0.05, rng.randf_range(2.0, 3.5))
-
-	# 5. Тёмные заросли на переднем плане (силуэты поверх героя).
-	for g in GROUND:
-		var gx: float = float(g[0]) + rng.randf_range(40.0, 200.0)
-		while gx < float(g[1]) - 60.0:
-			if gx > 1300.0:
-				_add_bush(Vector2(gx, float(g[2]) + 6.0), rng)
-			gx += rng.randf_range(260.0, 520.0)
-
-	# 6. Частицы: светлячки, падающие красные листья, угольки в избушке.
-	_fireflies = _ambient_particles(Color(0.6, 1.0, 0.85), 26, Vector2(0, -6), 1.0, 2.5)
-	_petals = _ambient_particles(Color(0.75, 0.15, 0.2), 18, Vector2(0, 40), 3.0, 4.0)
-	_petals.angular_velocity_min = -180.0
-	_petals.angular_velocity_max = 180.0
-	_petals.direction = Vector2(0.4, 1.0)
-	_embers = _ambient_particles(Color(1.0, 0.6, 0.25), 30, Vector2(0, -30), 1.5, 3.0)
-	_embers.emitting = false
 
 
 func _add_bush(base: Vector2, rng: RandomNumberGenerator) -> void:
@@ -900,7 +968,7 @@ func _spawn_player() -> void:
 	player.sprite_sheet = _art(ART_PLAYER_SHEET)
 	player.sprite_texture = _art(ART_PLAYER)
 	add_child(player)
-	player.set_camera_limits(int(WORLD_LEFT), -400, int(WORLD_RIGHT), int(SPIKES_Y + 70))
+	player.set_camera_limits(int(WORLD_LEFT), int(PAINT_ORIGIN.y) if _painted else -400, int(WORLD_RIGHT), int(SPIKES_Y + 130) if _painted else int(SPIKES_Y + 70))
 	for p in _pending_particles:
 		player.add_child(p)
 	if GameState.has_checkpoint:

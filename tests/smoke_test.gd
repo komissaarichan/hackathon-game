@@ -94,10 +94,10 @@ func _run() -> void:
 
 	# Яма с шипами: урон и возврат к краю ямы.
 	GameState.hp = GameState.max_hp
-	player.global_position = Vector2(2010, 640)
+	player.global_position = Vector2(1650, 640)
 	await _wait(0.6)
 	_check("spike pit hurts", GameState.hp < GameState.max_hp, "hp=%d" % GameState.hp)
-	_check("returned to pit edge", absf(player.global_position.x - 1900.0) < 30.0 and player.global_position.y < 610.0,
+	_check("returned to pit edge", absf(player.global_position.x - 1530.0) < 30.0 and player.global_position.y < 610.0,
 		"pos=%s" % str(player.global_position))
 	GameState.hp = GameState.max_hp
 	player.global_position = Vector2(900, 598)
@@ -128,14 +128,14 @@ func _run() -> void:
 
 	# Тёмная зона.
 	GameState.hp = GameState.max_hp
-	player.global_position = Vector2(3800, 598)
+	player.global_position = Vector2(3850, 598)
 	var s0 := GameState.sanity
 	await _wait(1.5)
 	_check("dark zone drains sanity", GameState.sanity < s0 - 4.0, "%.1f -> %.1f" % [s0, GameState.sanity])
 
 	# Припас.
 	var otvar_before := Inventory.count_of(&"otvar")
-	player.global_position = Vector2(3700, 598)
+	player.global_position = Vector2(3650, 598)
 	await _wait(0.4)
 	_check("picks up otvar", Inventory.count_of(&"otvar") > otvar_before)
 	var s1 := GameState.sanity
@@ -151,7 +151,7 @@ func _run() -> void:
 	# Избушка: вход, разговор со старухой, попытка уйти, превращение, бой.
 	GameState.hp = GameState.max_hp
 	GameState.sanity = 90.0
-	player.global_position = Vector2(5100, 598)
+	player.global_position = Vector2(5500, 598)
 	await _wait(0.3)
 	level.enter_hut()
 	await _wait(1.6)
