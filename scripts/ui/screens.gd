@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Экраны поверх уровня: пауза (Esc), поражение и победа.
+## Экраны поверх уровня: пауза (Esc), поражение и финал демоверсии.
 
 const Story = preload("res://scripts/data/story.gd")
 
@@ -69,11 +69,26 @@ func show_pause() -> void:
 	_add_button("В главное меню", _to_menu)
 
 
-func show_victory() -> void:
+## Финал: экран медленно темнеет, появляется надпись «Это было лишь начало...».
+## Тёмный, а не белый фон — вокруг Гякана мрак, его беды только начинаются.
+func show_ending() -> void:
+	_open("ending", Story.ENDING_TEXT, "")
+	_dim.color = Color(0, 0, 0, 0)
+	_title.modulate.a = 0.0
+	_title.add_theme_font_size_override("font_size", 44)
+	var tween := create_tween()
+	tween.tween_property(_dim, "color:a", 1.0, 2.5)
+	tween.tween_property(_title, "modulate:a", 1.0, 2.0)
+	tween.tween_interval(2.5)
+	tween.tween_callback(_show_ending_stats)
+
+
+func _show_ending_stats() -> void:
 	var minutes := int(GameState.play_time) / 60
 	var seconds := int(GameState.play_time) % 60
-	var stats := "\n\nВремя: %d:%02d     Повержено врагов: %d" % [minutes, seconds, GameState.killed]
-	_open("victory", Story.VICTORY_TITLE, Story.VICTORY_TEXT + stats)
+	_text.text = "Конец демоверсии\n\nВремя: %d:%02d     Повержено врагов: %d" % [minutes, seconds, GameState.killed]
+	_text.modulate = Color(1, 1, 1, 0.6)
+	_text.visible = true
 	_add_button("В главное меню", _to_menu)
 
 
@@ -87,6 +102,10 @@ func _on_player_died(reason: String) -> void:
 
 func _open(mode: String, title: String, text: String) -> void:
 	_mode = mode
+	_dim.color = Color(0.02, 0.01, 0.02, 0.8)
+	_title.modulate.a = 1.0
+	_title.add_theme_font_size_override("font_size", 40)
+	_text.modulate = Color.WHITE
 	_title.text = title
 	_text.text = text
 	_text.visible = text != ""

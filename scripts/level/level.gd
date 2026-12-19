@@ -1,5 +1,8 @@
 extends Node2D
-## Демоуровень «Путь Гякана»: двор дома → мрачный лес (Чаща) → хижина Карги.
+## Демоуровень «Путь Гякана»: могила дедушки → мрачный лес (Чаща) → избушка старухи.
+## Сюжет демо (Арина): Гякан прощается с дедушкой, идёт через лес, заходит в избушку,
+## старуха оказывается чудовищем (Каргой), бой, питьё, знак Нижнего мира,
+## Гякан выходит — тёмный экран и «Это было лишь начало...».
 ## Уровень собирается из кода по координатам ниже, поэтому его легко менять:
 ## сдвинуть яму, добавить врага или припас — одна строка.
 ## Когда художник пришлёт тайлы и фоны, прямоугольники можно заменить картинками.
@@ -62,22 +65,45 @@ const DARK_ZONES := [
 	[1400, 4300, 0.9, 0.12],   # весь лес понемногу давит на разум
 	[2070, 2550, 5.0, 0.35],
 	[3520, 4000, 6.0, 0.42],
-	[4500, 5400, 1.5, 0.15],   # логово Карги
+	[4500, 5400, 1.5, 0.15],   # поляна у избушки
 ]
 # Сэргэ — контрольные точки.
 const CHECKPOINTS := [1320, 3600, 4420]
 
-const ARENA_TRIGGER_X := 4600.0
-const ARENA_GATE_X := 4480.0
-const BOSS_X := 5100.0
+# Избушка снаружи (дверь) и внутри (отдельная комната справа от мира).
+const HUT_DOOR_X := 5175.0
+const ROOM_LEFT := 6200.0
+const ROOM_RIGHT := 7400.0
+const ROOM_SPAWN := Vector2(6340, GROUND_Y)
+const ROOM_DOOR_X := 6265.0
+const STARUHA_X := 7020.0
+const TABLE_X := 6760.0
+const SYMBOL_POS := Vector2(6560, 400)
+const ROOM_OTVAR_X := 6450.0
+## Сколько рассудка в секунду тает во время боя со старухой.
+const FIGHT_SANITY_DRAIN := 0.8
+
+## Картинки от художника: положите файл с таким именем — и он появится в игре сам.
+const ART_PLAYER := "res://assets/sprites/gyakan.png"
+const ART_CREATURE := "res://assets/sprites/creature.png"
+const ART_STARUHA := "res://assets/sprites/staruha.png"
+const ART_KARGA := "res://assets/sprites/karga.png"
+const ART_KARGA_SCARY := "res://assets/sprites/karga_scary.png"
 
 var player: PlayerScript
 var boss: KargaScript
 var hud: HudScript
 var dialogue: DialogueScript
 var screens: ScreensScript
-var _boss_started := false
 var _falling := false
+var _in_hut := false
+var _fight_started := false
+var _fight_active := false
+var _ending_ready := false
+var _staruha: Node2D
+var _drink: Node2D
+var _symbol: Polygon2D
+var _fader: ColorRect
 
 
 func _ready() -> void:
@@ -86,7 +112,7 @@ func _ready() -> void:
 	_build_props()
 	_build_zones()
 	_build_items_and_enemies()
-	_build_boss()
+	_build_hut_interior()
 	_build_ui()
 	_spawn_player()
 
@@ -201,18 +227,9 @@ func _build_props() -> void:
 	hut_roof.color = Color("#1f1a21")
 	hut_roof.z_index = -8
 	add_child(hut_roof)
-	# Слова у входа в логово — сработают один раз автоматически.
-	var hut_trigger := Area2D.new()
-	hut_trigger.collision_layer = 0
-	hut_trigger.collision_mask = 2
-	var hs := CollisionShape2D.new()
-	var hr := RectangleShape2D.new()
-	hr.size = Vector2(40, 200)
-	hs.shape = hr
-	hs.position = Vector2(4340, GROUND_Y - 100)
-	hut_trigger.add_child(hs)
-	add_child(hut_trigger)
-	hut_trigger.body_entered.connect(_on_hut_trigger.bind(hut_trigger))
+	# Дверь избушки.
+	var door := _add_interactable(Vector2(HUT_DOOR_X, GROUND_Y), "[E] Войти в избушку", [], Vector2(70, 110))
+	door.interacted.connect(enter_hut)
 
 
 func _add_hint(pos: Vector2, text: String, width := 300) -> void:
@@ -228,13 +245,18 @@ func _add_hint(pos: Vector2, text: String, width := 300) -> void:
 	add_child(label)
 
 
-func _add_interactable(pos: Vector2, prompt: String, lines: Array[String], size: Vector2) -> void:
+func _add_interactable(pos: Vector2, prompt: String, lines: Array[String], size: Vector2) -> InteractableScript:
 	var obj := InteractableScript.new()
 	obj.prompt_text = prompt
 	obj.lines = lines
 	obj.size = size
 	obj.position = pos
 	add_child(obj)
+	return obj
+
+
+func _art(path: String) -> Texture2D:
+	return load(path) if ResourceLoader.exists(path) else null
 
 
 func _build_zones() -> void:
@@ -268,26 +290,76 @@ func _build_items_and_enemies() -> void:
 		var enemy := CreatureScript.new()
 		enemy.position = Vector2(e[0], e[1])
 		enemy.drop_item = _item_by_name(e[2])
+		enemy.sprite_texture = _art(ART_CREATURE)
 		add_child(enemy)
 
 
-func _build_boss() -> void:
-	boss = KargaScript.new()
-	boss.position = Vector2(BOSS_X, GROUND_Y)
-	add_child(boss)
-	boss.died.connect(_on_boss_died)
+func _build_hut_interior() -> void:
+	var wood := Color("#3a2c24")
+	# Темнота вокруг комнаты, стены из брёвен, потолочная балка.
+	_rect(self, Vector2(ROOM_LEFT - 400, -700), Vector2(ROOM_RIGHT - ROOM_LEFT + 800, 1800), Color("#0b080a"), -20)
+	_rect(self, Vector2(ROOM_LEFT, 250), Vector2(ROOM_RIGHT - ROOM_LEFT, GROUND_Y - 250), wood, -12)
+	for i in 11:
+		_rect(self, Vector2(ROOM_LEFT, 250 + i * 32), Vector2(ROOM_RIGHT - ROOM_LEFT, 3), wood.darkened(0.35), -11)
+	_rect(self, Vector2(ROOM_LEFT, 232), Vector2(ROOM_RIGHT - ROOM_LEFT, 22), Color("#241b16"), -10)
+	_solid(ROOM_LEFT, ROOM_RIGHT, GROUND_Y, 500.0, Color("#2a201a"), Color("#4a3a2c"))
+	_solid(ROOM_LEFT - 60, ROOM_LEFT, -800, 1500, Color("#1a1310"), Color("#1a1310"))
+	_solid(ROOM_RIGHT, ROOM_RIGHT + 60, -800, 1500, Color("#1a1310"), Color("#1a1310"))
 
-	var trigger := Area2D.new()
-	trigger.collision_layer = 0
-	trigger.collision_mask = 2
-	var shape := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(180, 400)
-	shape.shape = rect
-	shape.position = Vector2(ARENA_TRIGGER_X + 40.0, GROUND_Y - 200)
-	trigger.add_child(shape)
-	add_child(trigger)
-	trigger.body_entered.connect(_on_arena_entered)
+	# Окно, очаг, стол.
+	_rect(self, Vector2(6620, 330), Vector2(70, 60), Color("#141c2a"), -10)
+	_rect(self, Vector2(7180, GROUND_Y - 90), Vector2(150, 90), Color("#4b4641"), -9)
+	var fire := _rect(self, Vector2(7215, GROUND_Y - 50), Vector2(80, 40), Color("#d9772b"), -8)
+	var flicker := create_tween().set_loops()
+	flicker.tween_property(fire, "modulate:a", 0.55, 0.4)
+	flicker.tween_property(fire, "modulate:a", 1.0, 0.5)
+	_rect(self, Vector2(TABLE_X - 60, GROUND_Y - 62), Vector2(120, 10), Color("#5a4232"), -7)
+	_rect(self, Vector2(TABLE_X - 52, GROUND_Y - 52), Vector2(8, 52), Color("#4a3528"), -7)
+	_rect(self, Vector2(TABLE_X + 44, GROUND_Y - 52), Vector2(8, 52), Color("#4a3528"), -7)
+
+	# Знак Нижнего мира на стене — проявится в конце.
+	_symbol = Polygon2D.new()
+	var pts := PackedVector2Array()
+	for k in 10:
+		var r := 46.0 if k % 2 == 0 else 18.0
+		var a := k * TAU / 10.0 - PI / 2.0
+		pts.append(Vector2(cos(a), sin(a)) * r)
+	_symbol.polygon = pts
+	_symbol.position = SYMBOL_POS
+	_symbol.color = Color(0.55, 0.15, 0.45, 0.0)
+	_symbol.z_index = -9
+	add_child(_symbol)
+
+	# Дверь изнутри: попытка уйти запускает разговор и бой; после — финал.
+	_rect(self, Vector2(ROOM_DOOR_X - 25, GROUND_Y - 110), Vector2(50, 110), Color("#120d0b"), -9)
+	var exit_door := _add_interactable(Vector2(ROOM_DOOR_X, GROUND_Y), "[E] Выйти", [], Vector2(70, 110))
+	exit_door.interacted.connect(_on_room_door)
+
+	# Отвар у входа — пригодится в бою.
+	var pickup := PickupScript.new()
+	pickup.item = OTVAR
+	pickup.position = Vector2(ROOM_OTVAR_X, GROUND_Y)
+	add_child(pickup)
+
+	# Старуха (пока — человек).
+	_staruha = Node2D.new()
+	_staruha.position = Vector2(STARUHA_X, GROUND_Y)
+	_staruha.z_index = -1
+	add_child(_staruha)
+	var tex := _art(ART_STARUHA)
+	if tex:
+		var sprite := Sprite2D.new()
+		sprite.texture = tex
+		var scale_k := 80.0 / float(tex.get_height())
+		sprite.scale = Vector2(scale_k, scale_k)
+		sprite.position = Vector2(0, -40)
+		sprite.flip_h = true
+		_staruha.add_child(sprite)
+	else:
+		_rect(_staruha, Vector2(34, 58), Vector2(-17, -58), Color("#5b4a3e"))      # платье
+		_rect(_staruha, Vector2(40, 26), Vector2(-22, -76), Color("#6e3b34"))      # платок
+		_rect(_staruha, Vector2(18, 16), Vector2(-20, -70), Color("#c9b39a"))      # лицо
+		_rect(_staruha, Vector2(4, 50), Vector2(-28, -50), Color("#4a3528"))       # клюка
 
 
 func _build_ui() -> void:
@@ -300,10 +372,20 @@ func _build_ui() -> void:
 	screens = ScreensScript.new()
 	add_child(screens)
 	screens.respawn_requested.connect(_on_respawn_requested)
+	# Затемнение для переходов (вход в избушку, финальная сцена).
+	var fade_layer := CanvasLayer.new()
+	fade_layer.layer = 15
+	add_child(fade_layer)
+	_fader = ColorRect.new()
+	_fader.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fader.color = Color(0, 0, 0, 0)
+	_fader.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(_fader)
 
 
 func _spawn_player() -> void:
 	player = PlayerScript.new()
+	player.sprite_texture = _art(ART_PLAYER)
 	add_child(player)
 	player.set_camera_limits(int(WORLD_LEFT), -400, int(WORLD_RIGHT), int(GROUND_Y + 120))
 	if GameState.has_checkpoint:
@@ -319,9 +401,11 @@ func _spawn_player() -> void:
 
 # --- Ход игры --------------------------------------------------------------------
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if player == null or GameState.is_dead or _falling:
 		return
+	if _fight_active:
+		GameState.sanity -= FIGHT_SANITY_DRAIN * delta
 	if player.global_position.y > KILL_Y:
 		_fall_into_pit()
 
@@ -336,26 +420,124 @@ func _fall_into_pit() -> void:
 	_falling = false
 
 
-func _on_hut_trigger(body: Node2D, trigger: Area2D) -> void:
-	if body.is_in_group("player"):
-		trigger.queue_free()
-		dialogue.show_lines(Story.HUT)
+func _fade(to_black: bool, time := 0.6) -> void:
+	var tween := create_tween()
+	tween.tween_property(_fader, "color:a", 1.0 if to_black else 0.0, time)
+	await tween.finished
 
 
-func _on_arena_entered(body: Node2D) -> void:
-	if _boss_started or not body.is_in_group("player"):
+# --- Избушка ---------------------------------------------------------------------
+
+## Гякан входит в избушку: затемнение, перенос в комнату, разговор со старухой.
+func enter_hut() -> void:
+	if _in_hut:
 		return
-	_boss_started = true
-	# Ворота арены закрываются за спиной героя.
-	call_deferred("_solid", ARENA_GATE_X - 20, ARENA_GATE_X, GROUND_Y - 420, 420.0, Color("#120e13"), Color("#2c2a2e"))
+	_in_hut = true
+	player.can_move = false
+	await _fade(true)
+	player.global_position = ROOM_SPAWN
+	player.reset_state()
+	player.facing = 1
+	player.set_camera_limits(int(ROOM_LEFT), -400, int(ROOM_RIGHT), int(GROUND_Y + 120))
+	player.camera.reset_smoothing()
+	await _fade(false)
+	player.can_move = true
+	if not GameState.flags.get("met_staruha", false):
+		GameState.flags["met_staruha"] = true
+		dialogue.show_lines(Story.STARUHA_MEET)
+	else:
+		Inventory.message.emit("Старуха снова у очага. Она ждала тебя.")
+
+
+func _on_room_door() -> void:
+	if _ending_ready:
+		finish_demo()
+	elif _fight_active:
+		Inventory.message.emit("Дверь не поддаётся!")
+	elif GameState.boss_defeated:
+		Inventory.message.emit("Сначала стоит осмотреться.")
+	elif not _fight_started:
+		# Гякан хочет уйти — старуха не отпускает. После её слов начинается бой.
+		dialogue.show_lines(Story.STARUHA_LEAVE)
+		dialogue.finished.connect(start_boss_fight, CONNECT_ONE_SHOT)
+
+
+## Старуха сбрасывает человеческий облик — бой с Каргой.
+func start_boss_fight() -> void:
+	if _fight_started:
+		return
+	_fight_started = true
+	_fader.color = Color(0.9, 0.85, 0.95, 0.9)
+	create_tween().tween_property(_fader, "color:a", 0.0, 0.5)
+	_staruha.visible = false
+	boss = KargaScript.new()
+	boss.sprite_texture = _art(ART_KARGA)
+	boss.scary_texture = _art(ART_KARGA_SCARY)
+	boss.position = Vector2(STARUHA_X, GROUND_Y)
+	add_child(boss)
+	boss.died.connect(_on_boss_died)
 	hud.show_boss(boss)
 	boss.activate()
-	Inventory.message.emit("Карга почуяла тебя!")
+	_fight_active = true
+	Inventory.message.emit("Старуха сбрасывает человеческий облик!")
 
 
 func _on_boss_died() -> void:
-	await get_tree().create_timer(2.5).timeout
-	screens.show_victory()
+	_fight_active = false
+	await get_tree().create_timer(1.5).timeout
+	Inventory.message.emit("В избушке стало тихо.")
+	# На столе — неизвестное питьё.
+	_drink = _add_interactable(Vector2(TABLE_X, GROUND_Y), "[E] Неизвестное питьё", Story.DRINK, Vector2(120, 100))
+	_drink.once = true
+	_rect(_drink, Vector2(-9, -78), Vector2(18, 16), Color("#6b4a3a"))
+	_drink.interacted.connect(_on_drink_started)
+
+
+func _on_drink_started() -> void:
+	dialogue.finished.connect(_after_drink, CONNECT_ONE_SHOT)
+
+
+## Питьё восстанавливает здоровье и рассудок, затем Гякан замечает знак.
+func _after_drink() -> void:
+	for child in _drink.get_children():
+		if child is ColorRect:
+			child.visible = false
+	var tween := create_tween().set_parallel()
+	tween.tween_method(func(v: float): GameState.sanity = v, GameState.sanity, GameState.max_sanity, 2.5)
+	tween.tween_method(func(v: float): GameState.hp = int(v), float(GameState.hp), float(GameState.max_hp), 2.5)
+	await tween.finished
+	await show_symbol()
+
+
+## Камера показывает знак Нижнего мира на стене.
+func show_symbol() -> void:
+	player.can_move = false
+	var glow := create_tween()
+	glow.tween_property(_symbol, "color:a", 0.95, 1.5)
+	var cam := Camera2D.new()
+	cam.position_smoothing_enabled = true
+	cam.position_smoothing_speed = 3.0
+	cam.global_position = player.camera.get_screen_center_position()
+	add_child(cam)
+	cam.make_current()
+	cam.global_position = SYMBOL_POS + Vector2(0, 80)
+	await get_tree().create_timer(1.6).timeout
+	var pulse := create_tween().set_loops()
+	pulse.tween_property(_symbol, "scale", Vector2(1.12, 1.12), 0.7)
+	pulse.tween_property(_symbol, "scale", Vector2(1.0, 1.0), 0.7)
+	dialogue.show_lines(Story.SYMBOL)
+	await dialogue.finished
+	player.camera.make_current()
+	cam.queue_free()
+	player.can_move = true
+	_ending_ready = true
+	Inventory.message.emit("Пора уходить.")
+
+
+## Гякан выходит из избушки — экран темнеет, «Это было лишь начало...».
+func finish_demo() -> void:
+	player.can_move = false
+	screens.show_ending()
 
 
 func _on_respawn_requested() -> void:

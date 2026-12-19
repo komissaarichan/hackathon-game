@@ -3,6 +3,7 @@ extends CharacterBody2D
 ## Атаки: удар когтями вблизи (бьёт и по здоровью, и по рассудку)
 ## и прыжок издалека с ударной волной при приземлении.
 ## На половине здоровья злеет: быстрее двигается и короче замахивается.
+## Когда рассудок Гякана ниже 50%, Карга выглядит страшнее (второй облик).
 
 signal health_changed(hp: int, max_hp: int)
 signal died
@@ -11,18 +12,20 @@ enum State { IDLE, CHASE, CLAW_WINDUP, CLAW, LEAP_WINDUP, LEAP, RECOVER, DEAD }
 
 @export var max_hp := 240
 @export var sprite_texture: Texture2D
+## Страшный облик, который видит Гякан при низком рассудке (необязательно).
+@export var scary_texture: Texture2D
 
 const GRAVITY := 1300.0
 const SIZE := Vector2(52, 86)
 const CLAW_RANGE := 95.0
 const CLAW_SIZE := Vector2(96, 64)
 const CLAW_DAMAGE := 14
-const CLAW_SANITY := 18.0
+const CLAW_SANITY := 12.0
 const SHOCK_SIZE := Vector2(170, 34)
 const SHOCK_DAMAGE := 12
 const SHOCK_SANITY := 10.0
 const CONTACT_DAMAGE := 6
-const CONTACT_SANITY := 4.0
+const CONTACT_SANITY := 3.0
 const PLAYER_MASK := 2
 
 var hp := 0
@@ -35,6 +38,11 @@ var _visual: Node2D
 var _claw_fx: ColorRect
 var _shock_fx: ColorRect
 var _body_rect: ColorRect
+var _hair: ColorRect
+var _eye: ColorRect
+var _claw_rect: ColorRect
+var _sprite: Sprite2D
+var _scary_shown := false
 
 
 func _ready() -> void:
@@ -52,22 +60,60 @@ func _ready() -> void:
 	_visual = Node2D.new()
 	add_child(_visual)
 	if sprite_texture:
-		var sprite := Sprite2D.new()
-		sprite.texture = sprite_texture
-		var s := (SIZE.y + 20.0) / float(sprite_texture.get_height())
-		sprite.scale = Vector2(s, s)
-		sprite.position = Vector2(0, -(SIZE.y + 20.0) / 2.0)
-		_visual.add_child(sprite)
+		_sprite = Sprite2D.new()
+		_visual.add_child(_sprite)
+		_set_texture(sprite_texture)
 	else:
 		_body_rect = _rect(_visual, SIZE, Vector2(-SIZE.x / 2.0, -SIZE.y), Color("#4a3b4f"))
-		_rect(_visual, Vector2(60, 30), Vector2(-30, -SIZE.y - 6), Color("#8d8a86"))  # седые космы
-		_rect(_visual, Vector2(8, 6), Vector2(-20, -SIZE.y + 22), Color("#f2d16b"))  # глаз
-		_rect(_visual, Vector2(18, 8), Vector2(-SIZE.x / 2.0 - 14, -40), Color("#2a2028"))  # когтистая лапа
+		_hair = _rect(_visual, Vector2(60, 30), Vector2(-30, -SIZE.y - 6), Color("#8d8a86"))  # седые космы
+		_eye = _rect(_visual, Vector2(8, 6), Vector2(-20, -SIZE.y + 22), Color("#f2d16b"))  # глаз
+		_claw_rect = _rect(_visual, Vector2(18, 8), Vector2(-SIZE.x / 2.0 - 14, -40), Color("#2a2028"))  # когтистая лапа
 
 	_claw_fx = _rect(self, CLAW_SIZE, Vector2.ZERO, Color(0.85, 0.2, 0.25, 0.55))
 	_claw_fx.visible = false
 	_shock_fx = _rect(self, SHOCK_SIZE, Vector2(-SHOCK_SIZE.x / 2.0, -SHOCK_SIZE.y), Color(0.55, 0.3, 0.7, 0.5))
 	_shock_fx.visible = false
+
+
+func _set_texture(texture: Texture2D) -> void:
+	_sprite.texture = texture
+	var s := (SIZE.y + 20.0) / float(texture.get_height())
+	_sprite.scale = Vector2(s, s)
+	_sprite.position = Vector2(0, -(SIZE.y + 20.0) / 2.0)
+
+
+## Второй облик: чем ниже рассудок героя, тем страшнее он видит Каргу.
+func _update_scary() -> void:
+	var scary := GameState.is_low_sanity()
+	if scary == _scary_shown:
+		return
+	_scary_shown = scary
+	if _sprite:
+		if scary_texture:
+			_set_texture(scary_texture if scary else sprite_texture)
+		return
+	if scary:
+		_body_rect.color = Color("#24121f")
+		_hair.size = Vector2(84, 46)
+		_hair.position = Vector2(-42, -SIZE.y - 22)
+		_hair.color = Color("#3d3a40")
+		_eye.size = Vector2(16, 12)
+		_eye.position = Vector2(-24, -SIZE.y + 18)
+		_eye.color = Color("#ff2b2b")
+		_claw_rect.size = Vector2(34, 10)
+		_claw_rect.position = Vector2(-SIZE.x / 2.0 - 30, -42)
+		_claw_rect.color = Color("#0d070b")
+	else:
+		_body_rect.color = Color("#4a3b4f")
+		_hair.size = Vector2(60, 30)
+		_hair.position = Vector2(-30, -SIZE.y - 6)
+		_hair.color = Color("#8d8a86")
+		_eye.size = Vector2(8, 6)
+		_eye.position = Vector2(-20, -SIZE.y + 22)
+		_eye.color = Color("#f2d16b")
+		_claw_rect.size = Vector2(18, 8)
+		_claw_rect.position = Vector2(-SIZE.x / 2.0 - 14, -40)
+		_claw_rect.color = Color("#2a2028")
 
 
 func _rect(parent: Node, size: Vector2, pos: Vector2, color: Color) -> ColorRect:
@@ -214,6 +260,7 @@ func _die() -> void:
 
 
 func _update_visual() -> void:
+	_update_scary()
 	_visual.scale.x = -1.0 if facing > 0 else 1.0
 	var color := Color.WHITE
 	if is_enraged():

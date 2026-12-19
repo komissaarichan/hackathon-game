@@ -124,21 +124,55 @@ func _run() -> void:
 	_check("low sanity boosts damage", GameState.get_attack() > normal, "%d -> %d" % [normal, GameState.get_attack()])
 	GameState.sanity = 90.0
 
-	# Босс.
+	# Избушка: вход, разговор со старухой, попытка уйти, превращение, бой.
 	GameState.hp = GameState.max_hp
-	player.global_position = Vector2(4640, 598)
-	await _wait(0.5)
-	_check("boss activated", int(level.boss.state) != 0)
+	GameState.sanity = 90.0
+	player.global_position = Vector2(5100, 598)
+	await _wait(0.3)
+	level.enter_hut()
+	await _wait(1.6)
+	_check("enters hut", player.global_position.x > 6200.0, "x=%.0f" % player.global_position.x)
+	_check("old woman greets", level.dialogue.is_open())
+	level.dialogue._close()
+	level._on_room_door()
+	_check("leaving starts her second dialogue", level.dialogue.is_open())
+	level.dialogue._close()
+	await _wait(0.3)
+	_check("transforms, boss fight starts", level.boss != null and int(level.boss.state) != 0)
+	player.global_position = Vector2(6880, 598)
 	await _wait(4.0)
-	_check("boss deals damage", GameState.hp < GameState.max_hp or GameState.sanity < 90.0,
+	_check("boss deals damage / sanity drains", GameState.hp < GameState.max_hp or GameState.sanity < 86.0,
 		"hp=%d sanity=%.0f" % [GameState.hp, GameState.sanity])
 	if GameState.is_dead:
 		_check("player survived boss test window", false)
 		return
+	GameState.sanity = 40.0
+	await _wait(0.1)
+	_check("scary look at low sanity", level.boss._scary_shown)
+	GameState.sanity = 80.0
+	await _wait(0.1)
+	_check("normal look at high sanity", not level.boss._scary_shown)
 	level.boss.take_hit(10000, 1)
 	_check("boss defeated flag", GameState.boss_defeated)
-	await _wait(3.0)
-	_check("victory screen", level.screens._mode == "victory")
+	await _wait(2.0)
+	_check("unknown drink appears", level._drink != null)
+
+	# Финал: питьё → знак → выход → тёмный экран.
+	GameState.hp = 40
+	GameState.sanity = 30.0
+	level._drink.interact()
+	_check("drink dialogue", level.dialogue.is_open())
+	level.dialogue._close()
+	await _wait(4.6)
+	_check("drink restores hp and sanity", GameState.hp == GameState.max_hp and GameState.sanity >= 99.0,
+		"hp=%d sanity=%.0f" % [GameState.hp, GameState.sanity])
+	_check("symbol is shown", level.dialogue.is_open() and level._symbol.color.a > 0.5)
+	level.dialogue._close()
+	await _wait(0.2)
+	_check("exit unlocked", level._ending_ready)
+	level._on_room_door()
+	await _wait(5.5)
+	_check("dark ending screen", level.screens._mode == "ending" and level.screens._dim.color.a > 0.95)
 
 	# Смерть.
 	level.screens._close()

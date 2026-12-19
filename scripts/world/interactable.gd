@@ -60,11 +60,20 @@ func _update_prompt() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _player_near or (once and _used) or GameState.is_dead:
 		return
-	if event.is_action_pressed("interact"):
-		var box = get_tree().get_first_node_in_group("dialogue")
-		if box and not box.is_open():
-			get_viewport().set_input_as_handled()
-			_used = true
-			_update_prompt()
-			box.show_lines(lines)
-			interacted.emit()
+	if event.is_action_pressed("interact") and interact():
+		get_viewport().set_input_as_handled()
+
+
+## Взаимодействие (E). Возвращает true, если что-то произошло.
+func interact() -> bool:
+	var box = get_tree().get_first_node_in_group("dialogue")
+	if box and box.is_open():
+		return false
+	if not lines.is_empty():
+		if box == null:
+			return false
+		box.show_lines(lines)
+	_used = true
+	_update_prompt()
+	interacted.emit()
+	return true

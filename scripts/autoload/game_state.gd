@@ -48,6 +48,8 @@ var checkpoint: Vector2 = Vector2.ZERO
 var has_checkpoint: bool = false
 var is_dead: bool = false
 var boss_defeated: bool = false
+## Сюжетные отметки, переживающие возрождение (например, «уже говорил со старухой»).
+var flags: Dictionary = {}
 var play_time: float = 0.0
 
 
@@ -128,6 +130,7 @@ func _die(reason: String) -> void:
 func new_game() -> void:
 	is_dead = false
 	boss_defeated = false
+	flags.clear()
 	has_checkpoint = false
 	checkpoint = Vector2.ZERO
 	weapon = null
