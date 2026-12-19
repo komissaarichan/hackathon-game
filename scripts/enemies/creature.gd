@@ -24,7 +24,8 @@ const PickupScript = preload("res://scripts/pickup.gd")
 @export var sprite_texture: Texture2D
 
 const GRAVITY := 1300.0
-const SIZE := Vector2(36, 30)
+## Примерно половина роста героя (герой ~155 px).
+const SIZE := Vector2(72, 60)
 
 var hp := 0
 var dir := -1
@@ -56,9 +57,9 @@ func _ready() -> void:
 	if sprite_texture:
 		var sprite := Sprite2D.new()
 		sprite.texture = sprite_texture
-		var s := (SIZE.y + 16.0) / float(sprite_texture.get_height())
+		var s := (SIZE.y + 24.0) / float(sprite_texture.get_height())
 		sprite.scale = Vector2(s, s)
-		sprite.position = Vector2(0, -(SIZE.y + 16.0) / 2.0)
+		sprite.position = Vector2(0, -(SIZE.y + 24.0) / 2.0)
 		_visual.add_child(sprite)
 	else:
 		var body := ColorRect.new()
@@ -68,17 +69,17 @@ func _ready() -> void:
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_visual.add_child(body)
 		# Колючки на спине.
-		for i in 4:
+		for i in 6:
 			var spike := ColorRect.new()
-			spike.size = Vector2(6, 10)
-			spike.position = Vector2(-14 + i * 8, -SIZE.y - 8)
+			spike.size = Vector2(9, 18)
+			spike.position = Vector2(-SIZE.x / 2.0 + 6 + i * 11, -SIZE.y - 14 + (i % 2) * 5)
 			spike.color = body_color.darkened(0.3)
 			spike.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_visual.add_child(spike)
 		var eye := ColorRect.new()
 		eye.name = "Eye"
-		eye.size = Vector2(7, 7)
-		eye.position = Vector2(-14, -22)
+		eye.size = Vector2(12, 12)
+		eye.position = Vector2(-SIZE.x / 2.0 + 8, -SIZE.y + 14)
 		eye.color = Color("#d9412b")
 		eye.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_visual.add_child(eye)

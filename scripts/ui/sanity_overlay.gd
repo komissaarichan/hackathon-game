@@ -3,6 +3,8 @@ extends CanvasLayer
 ## а на экране появляется шёпот. Ниже 50% эффект нарастает к нулю.
 
 const Story = preload("res://scripts/data/story.gd")
+## Показывать ли фразы-«шёпот» на экране при низком рассудке.
+const SHOW_WHISPERS := false
 
 const SHADER_CODE := """
 shader_type canvas_item;
@@ -47,7 +49,8 @@ func _process(delta: float) -> void:
 		intensity = clampf((70.0 - s) / 70.0, 0.0, 1.0)
 	_material.set_shader_parameter("intensity", intensity)
 
-	if GameState.is_low_sanity() and not GameState.is_dead and not get_tree().paused:
+	# Надписи-«шёпот» отключены по просьбе команды; осталась только тьма по краям.
+	if SHOW_WHISPERS and GameState.is_low_sanity() and not GameState.is_dead and not get_tree().paused:
 		_whisper_timer -= delta
 		if _whisper_timer <= 0.0:
 			_spawn_whisper()
