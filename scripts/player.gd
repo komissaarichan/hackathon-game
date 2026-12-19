@@ -36,14 +36,14 @@ const ENEMY_MASK := 4
 @export var sprite_sheet: Texture2D
 
 ## Кадры в листе gyakan_sheet.png: [номера кадров, кадров в секунду].
-const SHEET_FRAMES := 18
+const SHEET_FRAMES := 21
 const SHEET_SCALE := 3.0
 const ANIMS := {
 	"idle": [[0, 1], 2.5],
 	"run": [[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 16.0],
 	"jump": [[14], 1.0],
 	"fall": [[15], 1.0],
-	"attack": [[16, 17], 14.0],
+	"attack": [[16, 17, 18, 19, 20], 20.0],
 }
 
 var can_move := true
@@ -188,7 +188,9 @@ func _play(anim_name: String, delta: float) -> void:
 		_anim_clock += delta
 	var data: Array = ANIMS[_anim]
 	var frames: Array = data[0]
-	var i := int(_anim_clock * float(data[1])) % frames.size()
+	var i := int(_anim_clock * float(data[1]))
+	# Удар не зацикливается: замах → удар → проводка → возврат.
+	i = mini(i, frames.size() - 1) if _anim == "attack" else i % frames.size()
 	_sprite.frame = frames[i]
 
 
@@ -302,7 +304,8 @@ func _spawn_ghost() -> void:
 func _attack() -> void:
 	_attack_cd = ATTACK_COOLDOWN
 	_swing_time = 0.1
-	_attack_anim = 0.16
+	_attack_anim = 0.25
+	_anim = ""  # каждый удар начинается с замаха
 	var params := PhysicsShapeQueryParameters2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = ATTACK_SIZE
@@ -345,7 +348,7 @@ func _play_slash() -> void:
 	_slash.position = Vector2(facing * 34.0, -BODY_SIZE.y * 0.5)
 	_slash.scale = Vector2(facing * 1.5, 1.5)
 	_slash.rotation = -0.5 * facing
-	_slash.color.a = 0.85
+	_slash.color.a = 0.35  # основная дуга нарисована в кадрах
 	var tween := create_tween().set_parallel()
 	tween.tween_property(_slash, "rotation", 0.45 * facing, 0.12)
 	tween.tween_property(_slash, "color:a", 0.0, 0.16)
