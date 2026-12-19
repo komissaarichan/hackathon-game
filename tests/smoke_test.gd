@@ -81,7 +81,8 @@ func _run() -> void:
 		await _wait(0.06)
 		seen[player._sprite.frame] = true
 	Input.action_release(&"move_left")
-	_check("run animation cycles frames", player._use_sheet and seen.size() >= 4, "frames=%s" % str(seen.keys()))
+	_check("run animation cycles frames", player._use_sheet and seen.size() >= 6, "frames=%s" % str(seen.keys()))
+	_check("sprite mirrors when running left", player._sprite.flip_h)
 	await _wait(0.4)
 	_check("idle animation when standing", player._anim == "idle", player._anim)
 
