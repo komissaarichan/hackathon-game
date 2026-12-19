@@ -92,6 +92,9 @@ const ART_CREATURE := "res://assets/sprites/creature.png"
 const ART_STARUHA := "res://assets/sprites/staruha.png"
 const ART_KARGA := "res://assets/sprites/karga.png"
 const ART_KARGA_SCARY := "res://assets/sprites/karga_scary.png"
+## Дальний фон — обложка игры от художника, медленно сдвигается (параллакс).
+const ART_BACKGROUND := "res://assets/ui/title.png"
+const BG_PARALLAX := 0.08
 
 var player: PlayerScript
 var boss: KargaScript
@@ -107,6 +110,8 @@ var _staruha: Node2D
 var _drink: Node2D
 var _symbol: Polygon2D
 var _fader: ColorRect
+var _bg_layer: CanvasLayer
+var _bg: TextureRect
 
 
 func _ready() -> void:
@@ -158,10 +163,20 @@ func _zone_colors(x: float) -> Array:
 
 
 func _build_backgrounds() -> void:
-	var bands := [[WORLD_LEFT - 400, 1400], [1400, 4300], [4300, WORLD_RIGHT + 400]]
-	for band in bands:
-		var colors := _zone_colors(float(band[0]) + 1.0)
-		_rect(self, Vector2(band[0], -700), Vector2(band[1] - band[0], 1800), colors[0], -20)
+	# Дальний фон: нарисованная обложка на отдельном слое позади мира.
+	_bg_layer = CanvasLayer.new()
+	_bg_layer.layer = -10
+	add_child(_bg_layer)
+	_bg = TextureRect.new()
+	_bg.texture = load(ART_BACKGROUND)
+	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bg_layer.add_child(_bg)
+
+	# Туман и пылинки в лесу.
+	for fx_x in [1600.0, 2400.0, 3200.0, 4000.0, 4800.0]:
+		_add_fog(Vector2(fx_x, GROUND_Y - 160))
 
 	# Силуэты деревьев: дальний и ближний ряды.
 	var rng := RandomNumberGenerator.new()
@@ -183,10 +198,64 @@ func _build_backgrounds() -> void:
 		x += step
 
 
+func _add_fog(pos: Vector2) -> void:
+	var p := CPUParticles2D.new()
+	p.position = pos
+	p.amount = 18
+	p.lifetime = 6.0
+	p.preprocess = 6.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(420, 160)
+	p.direction = Vector2(1, -0.2)
+	p.spread = 30.0
+	p.gravity = Vector2.ZERO
+	p.initial_velocity_min = 6.0
+	p.initial_velocity_max = 18.0
+	p.scale_amount_min = 2.0
+	p.scale_amount_max = 4.5
+	p.color = Color(0.8, 0.85, 0.8, 0.35)
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.add_point(0.5, Color(1, 1, 1, 1))
+	fade.set_color(fade.get_point_count() - 1, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	p.z_index = 3
+	add_child(p)
+
+
+func _process(_delta: float) -> void:
+	_update_background()
+
+
+## Фон сдвигается медленнее мира и темнеет к глубине леса.
+func _update_background() -> void:
+	if _bg == null or player == null:
+		return
+	var view := get_viewport().get_visible_rect().size
+	var cam_x := player.camera.get_screen_center_position().x
+	var travel := (WORLD_RIGHT - WORLD_LEFT) * BG_PARALLAX
+	_bg.size = Vector2(view.x + travel, view.y)
+	_bg.position = Vector2(-clampf(cam_x - WORLD_LEFT, 0.0, WORLD_RIGHT - WORLD_LEFT) * BG_PARALLAX, 0)
+	# Двор светлее, лес темнее и зеленее, у избушки почти ночь.
+	var t := clampf((cam_x - 900.0) / 1400.0, 0.0, 1.0)
+	var t2 := clampf((cam_x - 4000.0) / 900.0, 0.0, 1.0)
+	var tint := Color(0.95, 0.9, 0.85).lerp(Color(0.45, 0.55, 0.5), t).lerp(Color(0.28, 0.24, 0.32), t2)
+	_bg.modulate = tint
+	_bg_layer.visible = not _in_hut
+
+
 func _build_terrain() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
 	for g in GROUND:
 		var colors := _zone_colors(float(g[0]) + 1.0)
 		_solid(g[0], g[1], g[2], 500.0, colors[1], colors[2])
+		# Пучки травы по краю земли.
+		var gx: float = g[0]
+		while gx < float(g[1]) - 6.0:
+			var h := rng.randf_range(4.0, 12.0)
+			_rect(self, Vector2(gx, float(g[2]) - h), Vector2(3, h), (colors[2] as Color).lightened(rng.randf_range(0.0, 0.25)), 1)
+			gx += rng.randf_range(6.0, 22.0)
 	for p in PLATFORMS:
 		_solid(p[0], p[1], p[2], 18.0, Color("#3a2e26"), Color("#55604a"))
 	# Ямы с шипами — в каждом разрыве между участками земли.
@@ -380,6 +449,7 @@ func _build_hut_interior() -> void:
 	_staruha = Node2D.new()
 	_staruha.position = Vector2(STARUHA_X, GROUND_Y)
 	_staruha.z_index = -1
+	_staruha.scale = Vector2(1.35, 1.35)
 	add_child(_staruha)
 	var tex := _art(ART_STARUHA)
 	if tex:

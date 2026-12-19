@@ -1,7 +1,8 @@
 extends CharacterBody2D
 ## Гякан. Платформер с видом сбоку: бег, прыжок, рывок, удар клинком.
-## Внешний вид пока собран из прямоугольников; когда художник пришлёт спрайт,
-## его можно положить в поле sprite_texture — прямоугольник скроется сам.
+## Спрайт — рисунок художника (assets/sprites/gyakan.png). Кадров анимации нет,
+## поэтому движение «оживляется» кодом: покачивание при беге, наклон в прыжке,
+## растяжение при рывке, дыхание на месте, приседание при приземлении.
 
 signal attacked
 
@@ -19,10 +20,12 @@ const DASH_SPEED := 560.0
 const DASH_TIME := 0.16
 const DASH_COOLDOWN := 0.55
 const ATTACK_COOLDOWN := 0.32
-const ATTACK_SIZE := Vector2(60, 44)
+const ATTACK_SIZE := Vector2(70, 60)
 const INVULN_TIME := 0.8
 const KNOCKBACK := Vector2(280, -240)
-const BODY_SIZE := Vector2(26, 50)
+const BODY_SIZE := Vector2(28, 72)
+## Высота рисунка героя на экране (в пикселях).
+const SPRITE_HEIGHT := 104.0
 
 ## Слой столкновений врагов (слой 3 = значение 4).
 const ENEMY_MASK := 4
@@ -40,11 +43,16 @@ var _air_dash_used := false
 var _attack_cd := 0.0
 var _swing_time := 0.0
 var _invuln := 0.0
+var _anim_time := 0.0
+var _was_on_floor := true
+var _land_squash := 0.0
+var _ghost_timer := 0.0
+var _sprite_shift := 0.0
+var _slash: Polygon2D
 
 var _visual: Node2D
 var _body_rect: ColorRect
 var _eye: ColorRect
-var _swing: ColorRect
 var _sprite: Sprite2D
 var camera: Camera2D
 
@@ -99,12 +107,19 @@ func _ready() -> void:
 	if sprite_texture:
 		set_sprite(sprite_texture)
 
-	_swing = ColorRect.new()
-	_swing.size = ATTACK_SIZE
-	_swing.color = Color(0.95, 0.92, 0.85, 0.55)
-	_swing.visible = false
-	_swing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_swing)
+	# Дуга удара клинком (полумесяц).
+	_slash = Polygon2D.new()
+	var arc := PackedVector2Array()
+	for i in 13:
+		var a := lerpf(-1.2, 1.2, i / 12.0)
+		arc.append(Vector2(cos(a), sin(a)) * 62.0)
+	for i in 13:
+		var a := lerpf(1.2, -1.2, i / 12.0)
+		arc.append(Vector2(cos(a) * 40.0 + 6.0, sin(a) * 46.0))
+	_slash.polygon = arc
+	_slash.color = Color(0.95, 0.93, 0.88, 0.0)
+	_slash.z_index = 5
+	add_child(_slash)
 
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = true
@@ -118,9 +133,11 @@ func _ready() -> void:
 func set_sprite(texture: Texture2D) -> void:
 	_sprite.texture = texture
 	var h := float(texture.get_height())
-	var scale_factor := (BODY_SIZE.y + 14.0) / h
+	var scale_factor := SPRITE_HEIGHT / h
 	_sprite.scale = Vector2(scale_factor, scale_factor)
-	_sprite.position = Vector2(0, -h * scale_factor / 2.0)
+	_sprite.position = Vector2(0, -h * scale_factor / 2.0 + 2.0)
+	# Тело на рисунке смещено вправо от центра (сзади торчит клинок) — выравниваем.
+	_sprite_shift = texture.get_width() * scale_factor * 0.12
 	_sprite.visible = true
 	for child in _visual.get_children():
 		if child is ColorRect:
@@ -139,6 +156,8 @@ func _physics_process(delta: float) -> void:
 	_attack_cd -= delta
 	_invuln -= delta
 	_swing_time -= delta
+	_anim_time += delta
+	_land_squash = maxf(_land_squash - delta * 4.0, 0.0)
 
 	if GameState.is_dead or not can_move:
 		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
@@ -152,6 +171,10 @@ func _physics_process(delta: float) -> void:
 		_dash_time -= delta
 		velocity = Vector2(facing * DASH_SPEED, 0.0)
 		move_and_slide()
+		_ghost_timer -= delta
+		if _ghost_timer <= 0.0:
+			_ghost_timer = 0.035
+			_spawn_ghost()
 		_update_visual()
 		return
 
@@ -183,8 +206,11 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("dash") and _dash_cd <= 0.0 and not _air_dash_used:
 		_dash_time = DASH_TIME
 		_dash_cd = DASH_COOLDOWN
+		_ghost_timer = 0.0
 		if not is_on_floor():
 			_air_dash_used = true
+		else:
+			Fx.dust(global_position, 8)
 
 	if Input.is_action_just_pressed("attack") and _attack_cd <= 0.0:
 		_attack()
@@ -194,7 +220,29 @@ func _physics_process(delta: float) -> void:
 		Inventory.use_by_id(&"otvar")
 
 	move_and_slide()
+	# Приземление: присед и пыль.
+	if is_on_floor() and not _was_on_floor:
+		_land_squash = 1.0
+		Fx.dust(global_position, 10)
+	_was_on_floor = is_on_floor()
 	_update_visual()
+
+
+## «Призрак» во время рывка — полупрозрачный след героя.
+func _spawn_ghost() -> void:
+	if not _sprite.visible:
+		return
+	var ghost := Sprite2D.new()
+	ghost.texture = _sprite.texture
+	ghost.scale = _sprite.scale * _visual.scale
+	ghost.flip_h = _sprite.flip_h
+	ghost.global_position = _sprite.global_position
+	ghost.modulate = Color(0.75, 0.8, 1.0, 0.45)
+	ghost.z_index = -1
+	get_parent().add_child(ghost)
+	var tween := ghost.create_tween()
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(ghost.queue_free)
 
 
 func _attack() -> void:
@@ -204,7 +252,7 @@ func _attack() -> void:
 	var shape := RectangleShape2D.new()
 	shape.size = ATTACK_SIZE
 	params.shape = shape
-	params.transform = Transform2D(0.0, global_position + Vector2(facing * (ATTACK_SIZE.x / 2.0 + 8.0), -28.0))
+	params.transform = Transform2D(0.0, global_position + Vector2(facing * (ATTACK_SIZE.x / 2.0 + 8.0), -BODY_SIZE.y * 0.5))
 	params.collision_mask = ENEMY_MASK
 	var hits := get_world_2d().direct_space_state.intersect_shape(params, 8)
 	var damage := GameState.get_attack()
@@ -216,7 +264,23 @@ func _attack() -> void:
 		already[target] = true
 		if target.has_method("take_hit"):
 			target.call("take_hit", damage, facing)
+			var target_pos: Vector2 = (target as Node2D).global_position + Vector2(0, -24)
+			Fx.sparks(target_pos)
+	if not already.is_empty():
+		Fx.hitstop(0.045)
+		Fx.shake(4.0, 0.12)
+	_play_slash()
 	attacked.emit()
+
+
+func _play_slash() -> void:
+	_slash.position = Vector2(facing * 26.0, -BODY_SIZE.y * 0.55)
+	_slash.scale = Vector2(facing, 1.0)
+	_slash.rotation = -0.5 * facing
+	_slash.color.a = 0.85
+	var tween := create_tween().set_parallel()
+	tween.tween_property(_slash, "rotation", 0.45 * facing, 0.12)
+	tween.tween_property(_slash, "color:a", 0.0, 0.16)
 
 
 ## Получить урон. from_x — откуда пришёл удар (для отбрасывания).
@@ -229,6 +293,8 @@ func take_damage(amount: int, sanity_amount: float, from_x: float) -> void:
 		dir = -facing
 	velocity = Vector2(dir * KNOCKBACK.x, KNOCKBACK.y)
 	GameState.damage(amount, sanity_amount)
+	Fx.shake(7.0, 0.25)
+	Fx.flash_red()
 
 
 func is_invulnerable() -> bool:
@@ -244,11 +310,37 @@ func reset_state() -> void:
 func _update_visual() -> void:
 	_eye.position = Vector2(4 if facing > 0 else -9, -BODY_SIZE.y + 15)
 	_sprite.flip_h = facing < 0
-	_swing.visible = _swing_time > 0.0
-	_swing.position = Vector2(8 if facing > 0 else -8 - ATTACK_SIZE.x, -28 - ATTACK_SIZE.y / 2.0)
+	_sprite.position.x = -_sprite_shift * facing
+
+	# Процедурная «анимация» без кадров.
+	var bob := 0.0
+	var tilt := 0.0
+	var sx := 1.0
+	var sy := 1.0
+	if _dash_time > 0.0:
+		sx = 1.22
+		sy = 0.86
+		tilt = 0.08 * facing
+	elif not is_on_floor():
+		tilt = clampf(velocity.y / 1400.0, -0.2, 0.25) * facing
+		sy = 1.06 if velocity.y < 0.0 else 0.98
+		sx = 1.0 / sy
+	elif absf(velocity.x) > 20.0:
+		var phase := _anim_time * 15.0
+		bob = -absf(sin(phase)) * 5.0
+		tilt = 0.06 * facing + sin(phase) * 0.02
+		sy = 1.0 + absf(sin(phase)) * 0.03
+	else:
+		sy = 1.0 + sin(_anim_time * 3.0) * 0.015
+	sy -= _land_squash * 0.14
+	sx += _land_squash * 0.12
+	_visual.position = Vector2(0, bob)
+	_visual.rotation = tilt
+	_visual.scale = Vector2(sx, sy)
+
 	# Мигание во время неуязвимости, полупрозрачность во время рывка.
 	if _dash_time > 0.0:
-		_visual.modulate = Color(1, 1, 1, 0.45)
+		_visual.modulate = Color(1, 1, 1, 0.7)
 	elif _invuln > 0.0:
 		_visual.modulate = Color(1, 0.6, 0.6, 0.35 if int(_invuln * 14.0) % 2 == 0 else 1.0)
 	else:

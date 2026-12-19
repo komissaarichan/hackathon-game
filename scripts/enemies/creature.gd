@@ -177,6 +177,7 @@ func take_hit(damage: int, from_dir: int) -> void:
 
 func _die() -> void:
 	_dead = true
+	Fx.sparks(global_position + Vector2(0, -15), Color(0.4, 0.2, 0.5), 20)
 	GameState.killed += 1
 	died.emit()
 	if drop_item:

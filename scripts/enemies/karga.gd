@@ -16,9 +16,11 @@ enum State { IDLE, CHASE, CLAW_WINDUP, CLAW, LEAP_WINDUP, LEAP, RECOVER, DEAD }
 @export var scary_texture: Texture2D
 
 const GRAVITY := 1300.0
-const SIZE := Vector2(52, 86)
-const CLAW_RANGE := 95.0
-const CLAW_SIZE := Vector2(96, 64)
+const SIZE := Vector2(64, 124)
+## Высота рисунка Карги на экране.
+const SPRITE_HEIGHT := 170.0
+const CLAW_RANGE := 110.0
+const CLAW_SIZE := Vector2(104, 80)
 const CLAW_DAMAGE := 14
 const CLAW_SANITY := 12.0
 const SHOCK_SIZE := Vector2(170, 34)
@@ -43,6 +45,7 @@ var _eye: ColorRect
 var _claw_rect: ColorRect
 var _sprite: Sprite2D
 var _scary_shown := false
+var _base_scale := Vector2.ONE
 
 
 func _ready() -> void:
@@ -77,9 +80,10 @@ func _ready() -> void:
 
 func _set_texture(texture: Texture2D) -> void:
 	_sprite.texture = texture
-	var s := (SIZE.y + 20.0) / float(texture.get_height())
-	_sprite.scale = Vector2(s, s)
-	_sprite.position = Vector2(0, -(SIZE.y + 20.0) / 2.0)
+	var s := SPRITE_HEIGHT / float(texture.get_height())
+	_base_scale = Vector2(s, s)
+	_sprite.scale = _base_scale
+	_sprite.position = Vector2(0, -SPRITE_HEIGHT / 2.0 + 6.0)
 
 
 ## Второй облик: чем ниже рассудок героя, тем страшнее он видит Каргу.
@@ -91,6 +95,11 @@ func _update_scary() -> void:
 	if _sprite:
 		if scary_texture:
 			_set_texture(scary_texture if scary else sprite_texture)
+		else:
+			_sprite.self_modulate = Color(1.0, 0.55, 0.6) if scary else Color.WHITE
+		# Страшный облик ещё и крупнее.
+		var grow := create_tween()
+		grow.tween_property(_sprite, "scale", _base_scale * (1.1 if scary else 1.0), 0.4)
 		return
 	if scary:
 		_body_rect.color = Color("#24121f")
@@ -208,6 +217,7 @@ func _start(new_state: State, time: float) -> void:
 
 
 func _claw_hit() -> void:
+	Fx.shake(3.0, 0.1)
 	var center := Vector2(facing * (SIZE.x / 2.0 + CLAW_SIZE.x / 2.0 - 10.0), -SIZE.y / 2.0)
 	_claw_fx.position = center - CLAW_SIZE / 2.0
 	_claw_fx.visible = true
@@ -216,6 +226,9 @@ func _claw_hit() -> void:
 
 
 func _shock_hit() -> void:
+	Fx.shake(10.0, 0.3)
+	Fx.dust(global_position + Vector2(-50, 0), 12)
+	Fx.dust(global_position + Vector2(50, 0), 12)
 	_shock_fx.visible = true
 	get_tree().create_timer(0.2).timeout.connect(func(): _shock_fx.visible = false)
 	_hit_box(Vector2(0, -SHOCK_SIZE.y / 2.0), SHOCK_SIZE, SHOCK_DAMAGE, SHOCK_SANITY)
@@ -241,6 +254,7 @@ func take_hit(damage: int, from_dir: int) -> void:
 		activate()
 	hp = maxi(hp - damage, 0)
 	_flash = 0.1
+	Fx.sparks(global_position + Vector2(0, -SIZE.y * 0.6), Color(0.85, 0.15, 0.2), 18)
 	health_changed.emit(hp, max_hp)
 	# Лёгкое отбрасывание, только когда Карга не в прыжке.
 	if state != State.LEAP:
@@ -251,6 +265,8 @@ func take_hit(damage: int, from_dir: int) -> void:
 
 func _die() -> void:
 	state = State.DEAD
+	Fx.shake(12.0, 0.5)
+	Fx.hitstop(0.25)
 	collision_layer = 0
 	GameState.killed += 1
 	GameState.boss_defeated = true
