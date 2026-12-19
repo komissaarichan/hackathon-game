@@ -80,6 +80,9 @@ func _ready() -> void:
 
 func _set_texture(texture: Texture2D) -> void:
 	_sprite.texture = texture
+	# Маленькие картинки — пиксель-арт: увеличиваем без сглаживания.
+	if texture.get_height() < 128:
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var s := SPRITE_HEIGHT / float(texture.get_height())
 	_base_scale = Vector2(s, s)
 	_sprite.scale = _base_scale

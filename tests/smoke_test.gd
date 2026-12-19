@@ -74,6 +74,17 @@ func _run() -> void:
 	_check("walks right", player.global_position.x > x0 + 80.0, "dx=%.0f" % (player.global_position.x - x0))
 	_check("standing on floor", player.is_on_floor())
 
+	# Анимация: при беге меняются кадры, на месте — стойка.
+	var seen := {}
+	Input.action_press(&"move_left")
+	for i in 8:
+		await _wait(0.06)
+		seen[player._sprite.frame] = true
+	Input.action_release(&"move_left")
+	_check("run animation cycles frames", player._use_sheet and seen.size() >= 4, "frames=%s" % str(seen.keys()))
+	await _wait(0.4)
+	_check("idle animation when standing", player._anim == "idle", player._anim)
+
 	Input.action_press(&"jump")
 	await _wait(0.1)
 	Input.action_release(&"jump")
@@ -92,6 +103,7 @@ func _run() -> void:
 	await _wait(1.0)
 
 	# Дэш.
+	player.facing = 1
 	var xd: float = player.global_position.x
 	Input.action_press(&"dash")
 	await _wait(0.05)

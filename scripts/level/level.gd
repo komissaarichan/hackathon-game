@@ -88,10 +88,12 @@ const FIGHT_SANITY_DRAIN := 0.8
 
 ## Картинки от художника: положите файл с таким именем — и он появится в игре сам.
 const ART_PLAYER := "res://assets/sprites/gyakan.png"
+const ART_PLAYER_SHEET := "res://assets/sprites/gyakan_sheet.png"
 const ART_CREATURE := "res://assets/sprites/creature.png"
 const ART_STARUHA := "res://assets/sprites/staruha.png"
-const ART_KARGA := "res://assets/sprites/karga.png"
-const ART_KARGA_SCARY := "res://assets/sprites/karga_scary.png"
+# Пиксельные версии Карги (если их нет — берутся обычные рисунки).
+const ART_KARGA := "res://assets/sprites/karga_pixel.png"
+const ART_KARGA_SCARY := "res://assets/sprites/karga_scary_pixel.png"
 ## Дальний фон — обложка игры от художника, медленно сдвигается (параллакс).
 const ART_BACKGROUND := "res://assets/ui/title.png"
 const BG_PARALLAX := 0.08
@@ -490,6 +492,7 @@ func _build_ui() -> void:
 
 func _spawn_player() -> void:
 	player = PlayerScript.new()
+	player.sprite_sheet = _art(ART_PLAYER_SHEET)
 	player.sprite_texture = _art(ART_PLAYER)
 	add_child(player)
 	player.set_camera_limits(int(WORLD_LEFT), -400, int(WORLD_RIGHT), int(GROUND_Y + 120))
