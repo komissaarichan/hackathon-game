@@ -39,6 +39,31 @@ func _hold(action: StringName, seconds: float) -> void:
 func _run() -> void:
 	var player = level.player
 	_check("player spawned", player != null)
+
+	# Патруль: враги ходят сами, пока героя нет рядом, и не уходят за край.
+	var enemies: Array = []
+	for child in level.get_children():
+		if "patrol_distance" in child:
+			enemies.append(child)
+	var start_x: Array = []
+	for e in enemies:
+		start_x.append(e.global_position.x)
+	var min_x: Array = start_x.duplicate()
+	var max_x: Array = start_x.duplicate()
+	for t in 30:
+		await _wait(0.2)
+		for i in enemies.size():
+			min_x[i] = minf(min_x[i], enemies[i].global_position.x)
+			max_x[i] = maxf(max_x[i], enemies[i].global_position.x)
+	var moving := 0
+	var fell := 0
+	for i in enemies.size():
+		if max_x[i] - min_x[i] > 100.0:
+			moving += 1
+		if enemies[i].global_position.y > 620.0:
+			fell += 1
+	_check("enemies patrol on their own", moving == enemies.size(), "%d/%d moving" % [moving, enemies.size()])
+	_check("enemies stay on ground", fell == 0, "fell=%d" % fell)
 	_check("intro dialogue opened", level.dialogue.is_open())
 	level.dialogue._close()
 	await _wait(0.2)
@@ -65,10 +90,13 @@ func _run() -> void:
 
 	# Бой с порождением.
 	var killed_before := GameState.killed
-	player.global_position = Vector2(1620, 598)
-	player.facing = 1
-	await _wait(0.3)
+	var target = enemies[0]
 	for i in 6:
+		if not is_instance_valid(target) or target.hp <= 0:
+			break
+		player.global_position = Vector2(target.global_position.x - 40.0, 598)
+		player.facing = 1
+		await _wait(0.05)
 		player._attack_cd = 0.0
 		player._attack()
 		await _wait(0.35)

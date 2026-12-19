@@ -1,6 +1,9 @@
 extends CharacterBody2D
 ## Порождение Нижнего мира — рядовой враг.
-## Ходит взад-вперёд, замечает героя и бежит к нему. Касание ранит тело и разум.
+## Обходит свой участок взад-вперёд (patrol_distance в обе стороны от точки появления),
+## разворачивается у обрывов и стен. Заметив героя — бежит к нему, но не стоит
+## у края пропасти: если герой за обрывом или ушёл далеко, возвращается к обходу.
+## Касание ранит тело и разум.
 
 signal died
 
@@ -10,6 +13,10 @@ const PickupScript = preload("res://scripts/pickup.gd")
 @export var patrol_speed := 60.0
 @export var chase_speed := 125.0
 @export var sight_range := 280.0
+## Насколько далеко от точки появления враг уходит в каждую сторону.
+@export var patrol_distance := 170.0
+## Короткая остановка при развороте, чтобы обход выглядел живым.
+@export var turn_pause := 0.35
 @export var contact_damage := 10
 @export var contact_sanity := 6.0
 @export var body_color := Color("#2b2433")
@@ -24,12 +31,16 @@ var dir := -1
 var _flash := 0.0
 var _stun := 0.0
 var _dead := false
+var _home_x := 0.0
+var _pause := 0.0
+var _ignore_player := 0.0
 var _visual: Node2D
 var _hurtbox: Area2D
 
 
 func _ready() -> void:
 	hp = max_hp
+	_home_x = global_position.x
 	collision_layer = 4
 	collision_mask = 1
 
@@ -92,18 +103,23 @@ func _physics_process(delta: float) -> void:
 	_stun -= delta
 	velocity.y = minf(velocity.y + GRAVITY * delta, 900.0)
 
+	_ignore_player -= delta
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if _stun > 0.0:
 		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
-	elif player and not GameState.is_dead and _can_see(player):
+	elif player and not GameState.is_dead and _ignore_player <= 0.0 \
+			and _can_see(player) and _within_leash(player.global_position.x):
+		_pause = 0.0
 		dir = 1 if player.global_position.x > global_position.x else -1
-		velocity.x = dir * chase_speed
-		if _edge_ahead():
-			velocity.x = 0.0
-	else:
 		if _edge_ahead() or is_on_wall():
+			# Герой за обрывом — не ждём у края, а разворачиваемся и продолжаем обход.
+			_ignore_player = 1.5
 			dir = -dir
-		velocity.x = dir * patrol_speed
+			velocity.x = dir * patrol_speed
+		else:
+			velocity.x = dir * chase_speed
+	else:
+		_patrol(delta)
 
 	move_and_slide()
 
@@ -113,6 +129,25 @@ func _physics_process(delta: float) -> void:
 
 	_visual.scale.x = -1.0 if dir > 0 else 1.0
 	_visual.modulate = Color(2, 2, 2) if _flash > 0.0 else Color.WHITE
+
+
+func _patrol(delta: float) -> void:
+	if _pause > 0.0:
+		_pause -= delta
+		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
+		return
+	var x := global_position.x
+	var too_far := (dir > 0 and x > _home_x + patrol_distance) or (dir < 0 and x < _home_x - patrol_distance)
+	if too_far or _edge_ahead() or is_on_wall():
+		dir = -dir
+		_pause = turn_pause
+		velocity.x = 0.0
+		return
+	velocity.x = dir * patrol_speed
+
+
+func _within_leash(player_x: float) -> bool:
+	return absf(player_x - _home_x) < patrol_distance + 140.0
 
 
 func _can_see(player: Node2D) -> bool:
