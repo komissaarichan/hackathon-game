@@ -582,10 +582,6 @@ func _build_props() -> void:
 	_add_interactable(Vector2(-151, GROUND_Y), "[E] Могила дедушки", Story.GRAVE_AGAIN, Vector2(90, 100))
 
 	# Подсказки управления.
-	_add_hint(Vector2(60, GROUND_Y - 250), Story.HINT_MOVE, 230)
-	_add_hint(Vector2(330, GROUND_Y - 300), Story.HINT_ITEMS, 230)
-	_add_hint(Vector2(600, GROUND_Y - 250), Story.HINT_DASH, 230)
-	_add_hint(Vector2(870, GROUND_Y - 250), Story.HINT_ATTACK, 230)
 	_add_hint(Vector2(1120, GROUND_Y - 300), Story.HINT_SANITY, 300)
 
 	# Избушка Карги: покосившийся сруб, гнилая крыша, череп на колу у входа.
@@ -1011,7 +1007,10 @@ func _spawn_player() -> void:
 		GameState.set_checkpoint(START_POS)
 		# Начало главы I: Гякан у могилы дедушки.
 		player.facing = 1
-		await get_tree().create_timer(0.6).timeout
+		# Игра открывается сразу разговором; интерфейс появится, когда он закончится.
+		hud.visible = false
+		player.can_move = false
+		await get_tree().process_frame
 		dialogue.show_lines(Story.GRAVE)
 
 
