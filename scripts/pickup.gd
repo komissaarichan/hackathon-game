@@ -27,20 +27,18 @@ func _ready() -> void:
 	_visual.position = Vector2(0, -14)
 	add_child(_visual)
 
-	if item and item.icon:
+	var icon: Texture2D = item.icon if item else null
+	if icon == null and item and ResourceLoader.exists("res://assets/ui/hud/icon_%s.png" % item.id):
+		icon = load("res://assets/ui/hud/icon_%s.png" % item.id)
+	if icon:
 		var sprite := Sprite2D.new()
-		sprite.texture = item.icon
-		var s := 26.0 / maxf(item.icon.get_width(), item.icon.get_height())
+		sprite.texture = icon
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var s := 30.0 / maxf(icon.get_width(), icon.get_height())
 		sprite.scale = Vector2(s, s)
+		sprite.z_index = 1
 		_visual.add_child(sprite)
 	else:
-		# Светящийся «огонёк» — по концепт-документу расходники должны быть заметны.
-		var glow := ColorRect.new()
-		glow.size = Vector2(26, 26)
-		glow.position = Vector2(-13, -13)
-		glow.color = Color(item.placeholder_color if item else Color.WHITE, 0.25)
-		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_visual.add_child(glow)
 		var flask := ColorRect.new()
 		flask.size = Vector2(12, 16)
 		flask.position = Vector2(-6, -8)
@@ -51,8 +49,8 @@ func _ready() -> void:
 	# Мягкое свечение, чтобы припасы было видно в темноте леса.
 	var glow := Sprite2D.new()
 	glow.texture = preload("res://assets/tiles/glow.png")
-	glow.scale = Vector2(1.3, 1.3)
-	glow.modulate = Color(item.placeholder_color if item else Color.WHITE, 0.6)
+	glow.scale = Vector2(1.1, 1.1)
+	glow.modulate = Color(item.placeholder_color if item else Color.WHITE, 0.35)
 	var mat := CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	glow.material = mat

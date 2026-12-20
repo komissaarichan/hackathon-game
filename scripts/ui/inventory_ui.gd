@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Окно инвентаря. Открывается и закрывается клавишей I (или Esc).
 ## Пока окно открыто, игра стоит на паузе.
 
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
+
 const FRAME := "res://assets/ui/frame/"
 const TITLE_FONT := preload("res://assets/fonts/ruslan.ttf")
 const SLOTS := 12
@@ -167,13 +169,7 @@ func _build() -> void:
 	_use_button.text = "Использовать"
 	_use_button.custom_minimum_size = Vector2(220, 40)
 	_use_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var tab_style := _tex_style("tab.png", 16)
-	_use_button.add_theme_stylebox_override("normal", tab_style)
-	_use_button.add_theme_stylebox_override("hover", tab_style)
-	_use_button.add_theme_stylebox_override("pressed", tab_style)
-	_use_button.add_theme_stylebox_override("focus", tab_style)
-	_use_button.add_theme_color_override("font_color", Color(0.82, 0.74, 0.6))
-	_use_button.add_theme_color_override("font_hover_color", Color(1, 0.9, 0.6))
+	UiStyle.button(_use_button)
 	_use_button.pressed.connect(func(): _use(_selected))
 	right.add_child(_use_button)
 

@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Экраны поверх уровня: пауза (Esc), поражение и финал демоверсии.
 
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
+
 const Story = preload("res://scripts/data/story.gd")
 
 signal respawn_requested
@@ -124,6 +126,7 @@ func _add_button(text: String, callback: Callable) -> void:
 	button.custom_minimum_size = Vector2(320, 44)
 	button.add_theme_font_size_override("font_size", 20)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	UiStyle.button(button)
 	button.pressed.connect(callback)
 	_buttons.add_child(button)
 	if _buttons.get_child_count() == 1:

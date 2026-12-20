@@ -1,6 +1,8 @@
 extends Control
 ## Главное меню: обложка игры и кнопки.
 
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
+
 const TITLE_ART := preload("res://assets/ui/title.png")
 
 var _controls_panel: PanelContainer
@@ -72,6 +74,7 @@ func _button(parent: Container, label: String, callback: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(func():
 		Sfx.play("ui_click", 0.0))
+	UiStyle.button(b)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b

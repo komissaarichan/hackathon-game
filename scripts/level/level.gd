@@ -126,6 +126,7 @@ const LIGHTS := [
 
 var player: PlayerScript
 var _painted := false
+var _forest_text_shown := false
 var boss: KargaScript
 var hud: HudScript
 var dialogue: DialogueScript
@@ -582,7 +583,6 @@ func _build_props() -> void:
 	_add_interactable(Vector2(-151, GROUND_Y), "[E] Могила дедушки", Story.GRAVE_AGAIN, Vector2(90, 100))
 
 	# Подсказки управления.
-	_add_hint(Vector2(1120, GROUND_Y - 300), Story.HINT_SANITY, 300)
 
 	# Избушка Карги: покосившийся сруб, гнилая крыша, череп на колу у входа.
 	if not _painted:
@@ -1021,8 +1021,37 @@ func _physics_process(delta: float) -> void:
 		return
 	if _fight_active:
 		GameState.sanity -= FIGHT_SANITY_DRAIN * delta
+	if not _forest_text_shown and not _in_hut and player.global_position.x > 760.0:
+		_forest_text_shown = true
+		_fading_text("Тьма леса забирает рассудок…")
 	if player.global_position.y > SPIKES_Y:
 		_fall_into_pit()
+
+
+## Тихая надпись вверху экрана: проявляется, держится и тает.
+func _fading_text(text: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 6
+	add_child(layer)
+	var label := Label.new()
+	label.text = text
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	label.offset_left = -400
+	label.offset_right = 400
+	label.offset_top = 70
+	label.offset_bottom = 120
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 28)
+	label.add_theme_color_override("font_color", Color(0.78, 0.74, 0.7))
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	label.add_theme_constant_override("outline_size", 8)
+	label.modulate.a = 0.0
+	layer.add_child(label)
+	var tw := create_tween()
+	tw.tween_property(label, "modulate:a", 1.0, 1.8)
+	tw.tween_interval(3.2)
+	tw.tween_property(label, "modulate:a", 0.0, 2.2)
+	tw.tween_callback(layer.queue_free)
 
 
 func _fall_into_pit() -> void:
