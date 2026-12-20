@@ -104,8 +104,8 @@ const STAKE_PX := 3.0
 const HUT_BG_FLOOR := 0.80  # доля высоты картинки, где стоит герой
 const ART_STARUHA := "res://assets/sprites/staruha.png"
 # Пиксельные версии Карги (если их нет — берутся обычные рисунки).
-const ART_KARGA := "res://assets/sprites/karga_pixel.png"
-const ART_KARGA_SCARY := "res://assets/sprites/karga_scary_pixel.png"
+const ART_KARGA := "res://assets/sprites/karga_sheet.png"
+const ART_KARGA_SCARY := "res://assets/sprites/karga_scary_sheet.png"
 ## Дальний фон — обложка игры от художника, медленно сдвигается (параллакс).
 const ART_BACKGROUND := "res://assets/ui/background.png"
 const BG_PARALLAX := 0.08

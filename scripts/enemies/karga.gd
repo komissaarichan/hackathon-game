@@ -78,11 +78,29 @@ func _ready() -> void:
 	_shock_fx.visible = false
 
 
+## Лист анимации Карги (16 кадров): 0-3 дыхание, 4-9 шаг, 10 замах, 11-12 удар,
+## 13 присед перед прыжком, 14 прыжок, 15 оседает. Кадр выше тела на запас сверху.
+const SHEET_FRAMES := 16
+const SHEET_BODY_PART := 340.0 / 390.0
+var _anim_t := 0.0
+var _sheet := false
+
+
 func _set_texture(texture: Texture2D) -> void:
 	_sprite.texture = texture
 	# Маленькие картинки — пиксель-арт: увеличиваем без сглаживания.
 	if texture.get_height() < 128:
 		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sheet = texture.get_width() > texture.get_height() * 6
+	if _sheet:
+		_sprite.hframes = SHEET_FRAMES
+		var fh := float(texture.get_height())
+		var k := SPRITE_HEIGHT / (fh * SHEET_BODY_PART)
+		_base_scale = Vector2(k, k)
+		_sprite.scale = _base_scale
+		_sprite.position = Vector2(0, -fh * k / 2.0 + 6.0)
+		return
+	_sprite.hframes = 1
 	var s := SPRITE_HEIGHT / float(texture.get_height())
 	_base_scale = Vector2(s, s)
 	_sprite.scale = _base_scale
@@ -288,6 +306,7 @@ func _die() -> void:
 
 func _update_visual() -> void:
 	_update_scary()
+	_animate()
 	_visual.scale.x = -1.0 if facing > 0 else 1.0
 	var color := Color.WHITE
 	if is_enraged():
@@ -298,3 +317,30 @@ func _update_visual() -> void:
 	if _flash > 0.0:
 		color = Color(2.2, 2.2, 2.2)
 	_visual.modulate = color
+
+
+func _animate() -> void:
+	if not _sheet or _sprite == null:
+		return
+	var dt := get_physics_process_delta_time()
+	_anim_t += dt
+	var f := 0
+	match state:
+		State.CLAW_WINDUP:
+			f = 10
+		State.CLAW:
+			f = 11 if _timer > 0.07 else 12
+		State.LEAP_WINDUP:
+			f = 13
+		State.LEAP:
+			f = 14
+		State.RECOVER:
+			f = 15 if _timer > 0.35 else int(_anim_t * 5.0) % 4
+		State.DEAD:
+			f = 15
+		_:
+			if absf(velocity.x) > 10.0:
+				f = 4 + int(_anim_t * (13.0 if is_enraged() else 9.0)) % 6
+			else:
+				f = int(_anim_t * 4.0) % 4
+	_sprite.frame = f

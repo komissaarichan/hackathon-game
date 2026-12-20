@@ -210,22 +210,42 @@ func _die() -> void:
 	collision_layer = 0
 
 
+## Лист (16 кадров): 0-5 шаг, 6-11 шаг с закрытым глазом, 12 стоит, 13-14 бросок, 15 отпрянул.
 func _animate(delta: float) -> void:
 	if _sprite == null or _sprite.hframes < 3:
 		return
+	var base_y := -(SIZE.y + 24.0) / 2.0
+	var full := _sprite.hframes >= 16
 	var speed := absf(velocity.x)
-	# Моргание: раз в несколько секунд глаз закрывается на мгновение.
 	_blink_in -= delta
 	if _blink_in <= 0.0:
 		_blink_left = 0.14
 		_blink_in = randf_range(2.0, 4.5)
 	_blink_left -= delta
-	var blink := _blink_left > 0.0 and _sprite.hframes >= 5
-	if speed < 5.0:
-		_sprite.frame = 2
-		_sprite.position.y = -(SIZE.y + 24.0) / 2.0
+	var blink := _blink_left > 0.0
+	if not full:
+		# Старый лист из 5 кадров.
+		if speed < 5.0:
+			_sprite.frame = 2
+			return
+		_anim_t += delta * (9.0 if speed > patrol_speed + 5.0 else 5.0)
+		_sprite.frame = int(_anim_t) % 2 + (3 if blink and _sprite.hframes >= 5 else 0)
 		return
-	_anim_t += delta * (9.0 if speed > patrol_speed + 5.0 else 5.0)
-	_sprite.frame = int(_anim_t) % 2 + (3 if blink else 0)
-	# Переваливается при ходьбе.
-	_sprite.position.y = -(SIZE.y + 24.0) / 2.0 - absf(sin(_anim_t * PI)) * 4.0
+	_sprite.position.y = base_y
+	if _flash > 0.0:
+		_sprite.frame = 15
+		return
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if _chasing and player and global_position.distance_to(player.global_position) < 110.0:
+		# Вплотную к герою — щёлкает пастью.
+		_anim_t += delta * 8.0
+		_sprite.frame = 13 + int(_anim_t) % 2
+		return
+	if speed < 5.0:
+		_anim_t += delta * 2.0
+		_sprite.frame = 12
+		# Дышит: едва заметно.
+		_sprite.position.y = base_y - absf(sin(_anim_t)) * 1.5
+		return
+	_anim_t += delta * (14.0 if speed > patrol_speed + 5.0 else 8.0)
+	_sprite.frame = int(_anim_t) % 6 + (6 if blink else 0)
