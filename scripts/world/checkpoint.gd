@@ -4,7 +4,8 @@ extends Area2D
 signal activated
 
 var _active := false
-var _top: ColorRect
+var _salama: Sprite2D
+const POST_SCALE := 0.55
 
 
 func _ready() -> void:
@@ -19,25 +20,24 @@ func _ready() -> void:
 	shape.position = Vector2(0, -60)
 	add_child(shape)
 
-	var post := ColorRect.new()
-	post.size = Vector2(10, 90)
-	post.position = Vector2(-5, -90)
-	post.color = Color("#5b4636")
-	post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Резной столб: вариант навершия (кубок, лира, рога) зависит от места.
+	var variant := int(absf(global_position.x) / 37.0) % 3
+	var tex: Texture2D = load("res://assets/props/serge_%d.png" % variant)
+	var post := Sprite2D.new()
+	post.texture = tex
+	post.scale = Vector2(POST_SCALE, POST_SCALE)
+	post.position = Vector2(0, -tex.get_height() * POST_SCALE / 2.0)
+	post.z_index = -4
+	post.modulate = Color(0.62, 0.62, 0.64)  # в тон туману
 	add_child(post)
-	for i in 3:
-		var ring := ColorRect.new()
-		ring.size = Vector2(16, 4)
-		ring.position = Vector2(-8, -80 + i * 12)
-		ring.color = Color("#3d2f25")
-		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(ring)
-	_top = ColorRect.new()
-	_top.size = Vector2(14, 10)
-	_top.position = Vector2(-7, -100)
-	_top.color = Color("#5b4636")
-	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_top)
+	# Салама — ленты, которые повязывают на сэргэ. Появляются, когда игра сохранена.
+	_salama = Sprite2D.new()
+	_salama.texture = load("res://assets/props/salama.png")
+	_salama.scale = Vector2(0.95, 0.95)
+	_salama.position = Vector2(0, -tex.get_height() * POST_SCALE + 160.0 * POST_SCALE + 26.0)
+	_salama.z_index = -3
+	_salama.modulate.a = 0.0
+	add_child(_salama)
 
 	body_entered.connect(_on_body_entered)
 
@@ -45,7 +45,7 @@ func _ready() -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player") and not _active:
 		_active = true
-		_top.color = Color("#e8b85a")
+		create_tween().tween_property(_salama, "modulate:a", 1.0, 0.6)
 		GameState.set_checkpoint(global_position)
 		Sfx.play("checkpoint", 0.0)
 		Inventory.message.emit("Игра сохранена")

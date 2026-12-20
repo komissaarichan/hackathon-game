@@ -29,13 +29,13 @@ func _ready() -> void:
 	layer = 8
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
-	# Вверху экрана: персонажи крупные и не должны прятаться за окном.
+	# Внизу экрана, компактно. Интерфейс на время разговора прячется.
 	_panel = Control.new()
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_panel.offset_left = -450
-	_panel.offset_right = 450
-	_panel.offset_top = 92
-	_panel.offset_bottom = 262
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_panel.offset_left = -370
+	_panel.offset_right = 370
+	_panel.offset_top = -150
+	_panel.offset_bottom = -22
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_panel)
 
@@ -45,10 +45,10 @@ func _ready() -> void:
 	var style := StyleBoxTexture.new()
 	style.texture = load(FRAME + "panel.png")
 	style.set_texture_margin_all(34)
-	style.content_margin_left = 30
-	style.content_margin_right = 34
-	style.content_margin_top = 26
-	style.content_margin_bottom = 22
+	style.content_margin_left = 34
+	style.content_margin_right = 40
+	style.content_margin_top = 22
+	style.content_margin_bottom = 18
 	_box.add_theme_stylebox_override("panel", style)
 	_panel.add_child(_box)
 
@@ -58,6 +58,7 @@ func _ready() -> void:
 
 	var pf := Control.new()
 	pf.custom_minimum_size = Vector2(84, 105)
+	pf.visible = false   # портрет пока отключён
 	row.add_child(pf)
 	_portrait = TextureRect.new()
 	_portrait.texture = PORTRAIT
@@ -79,8 +80,8 @@ func _ready() -> void:
 	_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.add_theme_font_size_override("font_size", 21)
-	_text.add_theme_color_override("font_color", Color(0.93, 0.89, 0.8))
+	_text.add_theme_font_size_override("font_size", 19)
+	_text.add_theme_color_override("font_color", Color(0.8, 0.76, 0.68))
 	_text.add_theme_constant_override("line_spacing", 4)
 	row.add_child(_text)
 
@@ -88,22 +89,23 @@ func _ready() -> void:
 	_tab = TextureRect.new()
 	_tab.texture = load(FRAME + "tab.png")
 	_tab.position = Vector2(26, 0)
-	_tab.size = Vector2(220, 40)
+	_tab.size = Vector2(190, 34)
+	_tab.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_panel.add_child(_tab)
 	_name = Label.new()
 	_name.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name.add_theme_font_override("font", TITLE_FONT)
-	_name.add_theme_font_size_override("font_size", 20)
-	_name.add_theme_color_override("font_color", Color(0.93, 0.76, 0.45))
+	_name.add_theme_font_size_override("font_size", 17)
+	_name.add_theme_color_override("font_color", Color(0.76, 0.6, 0.4))
 	_tab.add_child(_name)
 
 	# Ромбик «дальше» в правом нижнем углу.
 	_arrow = TextureRect.new()
 	_arrow.texture = load(FRAME + "arrow.png")
 	_arrow.size = Vector2(16, 16)
-	_arrow.position = Vector2(900 - 66, 170 - 40)
+	_arrow.position = Vector2(740 - 58, 128 - 36)
 	_panel.add_child(_arrow)
 
 	_panel.visible = false
@@ -119,6 +121,7 @@ func show_lines(lines: Array[String]) -> void:
 	_lines = lines
 	_index = 0
 	_panel.visible = true
+	_set_hud(false)
 	_set_player_control(false)
 	_show_current()
 
@@ -133,7 +136,7 @@ func _show_current() -> void:
 		line = line.substr(sep + 2)
 	_name.text = speaker
 	_tab.visible = speaker != ""
-	(_portrait_frame.get_meta("holder") as Control).visible = speaker == "Гякан"
+	(_portrait_frame.get_meta("holder") as Control).visible = false
 	_text.text = line
 	_text.visible_characters = 0
 	_shown = 0.0
@@ -147,7 +150,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	var done := _text.visible_characters >= _text.get_total_character_count()
 	_arrow.visible = done
-	_arrow.position.y = 170 - 40 + sin(_t * 5.0) * 3.0
+	_arrow.position.y = 128 - 36 + sin(_t * 5.0) * 3.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -175,6 +178,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _close() -> void:
 	_panel.visible = false
+	_set_hud(true)
 	_set_player_control(true)
 	finished.emit()
 
@@ -183,3 +187,8 @@ func _set_player_control(enabled: bool) -> void:
 	var player = get_tree().get_first_node_in_group("player")
 	if player:
 		player.can_move = enabled
+
+
+func _set_hud(shown: bool) -> void:
+	for hud in get_tree().get_nodes_in_group("hud"):
+		hud.visible = shown

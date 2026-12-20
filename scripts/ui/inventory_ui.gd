@@ -92,7 +92,7 @@ func _build() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", TITLE_FONT)
 	title.add_theme_font_size_override("font_size", 32)
-	title.add_theme_color_override("font_color", Color(0.93, 0.76, 0.45))
+	title.add_theme_color_override("font_color", Color(0.78, 0.62, 0.4))
 	root.add_child(title)
 	root.add_child(_divider())
 
@@ -149,7 +149,7 @@ func _build() -> void:
 	_name_label = Label.new()
 	_name_label.add_theme_font_override("font", TITLE_FONT)
 	_name_label.add_theme_font_size_override("font_size", 22)
-	_name_label.add_theme_color_override("font_color", Color(0.93, 0.76, 0.45))
+	_name_label.add_theme_color_override("font_color", Color(0.78, 0.62, 0.4))
 	names.add_child(_name_label)
 	_type_label = Label.new()
 	_type_label.add_theme_color_override("font_color", Color(0.65, 0.6, 0.52))
@@ -160,7 +160,7 @@ func _build() -> void:
 	_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_desc_label.add_theme_font_size_override("font_size", 17)
-	_desc_label.add_theme_color_override("font_color", Color(0.9, 0.86, 0.78))
+	_desc_label.add_theme_color_override("font_color", Color(0.8, 0.76, 0.68))
 	right.add_child(_desc_label)
 
 	_use_button = Button.new()
@@ -172,7 +172,7 @@ func _build() -> void:
 	_use_button.add_theme_stylebox_override("hover", tab_style)
 	_use_button.add_theme_stylebox_override("pressed", tab_style)
 	_use_button.add_theme_stylebox_override("focus", tab_style)
-	_use_button.add_theme_color_override("font_color", Color(0.93, 0.85, 0.7))
+	_use_button.add_theme_color_override("font_color", Color(0.82, 0.74, 0.6))
 	_use_button.add_theme_color_override("font_hover_color", Color(1, 0.9, 0.6))
 	_use_button.pressed.connect(func(): _use(_selected))
 	right.add_child(_use_button)
