@@ -35,6 +35,7 @@ enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg")
 [gui]
 
 common/auto_focus_strategy=1
+theme/custom_font="res://assets/fonts/kurale.ttf"
 
 [input]
 

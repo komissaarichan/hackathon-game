@@ -856,10 +856,8 @@ func _build_hut_interior() -> void:
 	_solid(ROOM_LEFT - 60, ROOM_LEFT, -800, 1500, Color("#0b080a"), Color("#0b080a"))
 	_solid(ROOM_RIGHT, ROOM_RIGHT + 60, -800, 1500, Color("#0b080a"), Color("#0b080a"))
 
-	# Стол с бутылкой.
-	_rect(self, Vector2(TABLE_X - 60, GROUND_Y - 62), Vector2(120, 10), Color("#5a4232"), -7)
-	_rect(self, Vector2(TABLE_X - 52, GROUND_Y - 52), Vector2(8, 52), Color("#4a3528"), -7)
-	_rect(self, Vector2(TABLE_X + 44, GROUND_Y - 52), Vector2(8, 52), Color("#4a3528"), -7)
+	# Стол с чороном и огарком — на него встанет бутылка отвара.
+	_prop("table", Vector2(TABLE_X, GROUND_Y), 0.75, -7)
 
 	# Знак Нижнего мира на стене — проявится в конце.
 	_symbol = Polygon2D.new()
@@ -870,31 +868,16 @@ func _build_hut_interior() -> void:
 		pts.append(Vector2(cos(a), sin(a)) * r)
 	_symbol.polygon = pts
 	_symbol.position = SYMBOL_POS
-	# Настенные светильники с зелёным пламенем Нижнего мира по бокам от знака.
+	# Настенные факелы по бокам от знака — живое пламя.
 	for sx in [SYMBOL_POS.x - 150.0, SYMBOL_POS.x + 150.0]:
-		_rect(self, Vector2(sx - 6, 420), Vector2(12, 26), Color("#3b3430"), -8)
-		_rect(self, Vector2(sx - 12, 412), Vector2(24, 8), Color("#57504a"), -8)
-		var green_flame := _rect(self, Vector2(sx - 6, 392), Vector2(12, 20), Color("#7dffb0"), -7)
-		_add_glow(Vector2(sx, 400), Color("#3dff8a"), 3.2, green_flame)
-	# Кувшины, клетка, кольцо на цепи.
-	_vase(Vector2(6510, GROUND_Y), 1.0)
-	_vase(Vector2(6545, GROUND_Y), 0.7)
-	_cage(Vector2(6880, GROUND_Y))
-	for k in 20:
-		_rect(self, Vector2(7110 + (0 if k % 2 == 0 else -2), 150 + k * 9), Vector2(4 if k % 2 == 0 else 8, 10), Color("#1c1716"), -8)
-	var ring := Polygon2D.new()
-	var ring_pts := PackedVector2Array()
-	for k in 24:
-		var a := k * TAU / 24.0
-		ring_pts.append(Vector2(cos(a), sin(a)) * 20.0)
-	for k in 24:
-		var a := (24 - k) * TAU / 24.0
-		ring_pts.append(Vector2(cos(a), sin(a)) * 15.0)
-	ring.polygon = ring_pts
-	ring.position = Vector2(7112, 350)
-	ring.color = Color("#2a2320")
-	ring.z_index = -8
-	add_child(ring)
+		_torch(Vector2(sx, 452))
+	# Утварь: туесок из бересты, горшок, сушёные травы, конский череп на полке.
+	_prop("tuesok", Vector2(6500, GROUND_Y), 0.9, -6)
+	_prop("pot", Vector2(6556, GROUND_Y), 0.85, -6)
+	_prop("pot", Vector2(6880, GROUND_Y), 1.1, -6)
+	_prop("skull", Vector2(6965, 330), 0.9, -8)
+	for hx in [6700.0, 6830.0, 7060.0]:
+		_prop("herbs", Vector2(hx, 250), 1.0, -8, false)
 	_symbol.color = Color(0.55, 0.15, 0.45, 0.0)
 	_symbol.z_index = -9
 	add_child(_symbol)
@@ -924,22 +907,73 @@ func _build_hut_interior() -> void:
 	_staruha = Node2D.new()
 	_staruha.position = Vector2(STARUHA_X, GROUND_Y)
 	_staruha.z_index = -1
-	_staruha.scale = Vector2(2.0, 2.0)
 	add_child(_staruha)
 	var tex := _art(ART_STARUHA)
 	if tex:
 		var sprite := Sprite2D.new()
 		sprite.texture = tex
-		var scale_k := 80.0 / float(tex.get_height())
+		var scale_k := 165.0 / float(tex.get_height())   # сгорбленная, ниже Гякана
 		sprite.scale = Vector2(scale_k, scale_k)
-		sprite.position = Vector2(0, -40)
-		sprite.flip_h = true
+		sprite.position = Vector2(0, -165.0 / 2.0)
 		_staruha.add_child(sprite)
+		# Еле заметно покачивается, опираясь на клюку.
+		var sway := create_tween().set_loops()
+		sway.tween_property(sprite, "rotation", 0.025, 1.6).set_trans(Tween.TRANS_SINE)
+		sway.tween_property(sprite, "rotation", -0.01, 1.6).set_trans(Tween.TRANS_SINE)
 	else:
 		_rect(_staruha, Vector2(-17, -58), Vector2(34, 58), Color("#5b4a3e"))      # платье
 		_rect(_staruha, Vector2(-22, -76), Vector2(40, 26), Color("#6e3b34"))      # платок
 		_rect(_staruha, Vector2(-20, -70), Vector2(18, 16), Color("#c9b39a"))      # лицо
 		_rect(_staruha, Vector2(-28, -50), Vector2(4, 50), Color("#4a3528"))       # клюка
+
+
+## Предмет обстановки: нижний край (или верх, если hang) встаёт в точку pos.
+func _prop(file: String, pos: Vector2, k: float, z: int, standing := true) -> Sprite2D:
+	var tex := _art("res://assets/props/%s.png" % file)
+	if tex == null:
+		return null
+	var sp := Sprite2D.new()
+	sp.texture = tex
+	sp.scale = Vector2(k, k)
+	sp.position = pos - Vector2(0, tex.get_height() * k / 2.0) if standing else pos + Vector2(0, tex.get_height() * k / 2.0)
+	sp.z_index = z
+	sp.modulate = Color(0.85, 0.8, 0.78)
+	add_child(sp)
+	return sp
+
+
+## Факел: рукоять на стене и живое пламя частицами с мерцающим светом.
+func _torch(pos: Vector2) -> void:
+	_prop("torch", pos, 0.8, -8)
+	var head := pos + Vector2(0, -80)
+	var fire := CPUParticles2D.new()
+	fire.position = head
+	fire.amount = 46
+	fire.lifetime = 0.7
+	fire.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	fire.emission_sphere_radius = 5.0
+	fire.direction = Vector2(0, -1)
+	fire.spread = 14.0
+	fire.gravity = Vector2(0, -90)
+	fire.initial_velocity_min = 20.0
+	fire.initial_velocity_max = 45.0
+	fire.scale_amount_min = 6.0
+	fire.scale_amount_max = 12.0
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 1))
+	curve.add_point(Vector2(1, 0.1))
+	fire.scale_amount_curve = curve
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.95, 0.7, 1.0))
+	ramp.add_point(0.35, Color(1.0, 0.6, 0.2, 0.9))
+	ramp.set_color(1, Color(0.6, 0.15, 0.1, 0.0))
+	fire.color_ramp = ramp
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	fire.material = mat
+	fire.z_index = -7
+	add_child(fire)
+	_add_glow(head, Color("#ff9a48"), 4.6)
 
 
 func _build_ui() -> void:

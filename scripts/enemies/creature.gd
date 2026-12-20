@@ -32,6 +32,9 @@ var dir := -1
 var _sprite: Sprite2D
 var _chasing := false
 var _anim_t := 0.0
+var _blink_in := randf_range(1.5, 4.0)
+var _blink_left := 0.0
+const SHEET_FRAME_W := 48
 var _flash := 0.0
 var _stun := 0.0
 var _dead := false
@@ -62,8 +65,9 @@ func _ready() -> void:
 		sprite.texture = sprite_texture
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		# Лист из 3 кадров (рисунки ежа-существа): шаг, шаг с открытой пастью, профиль.
+		# Лист: 0-1 шаг, 2 профиль, 3-4 те же шаги с закрытым глазом (моргание).
 		if sprite_texture.get_width() >= sprite_texture.get_height() * 2:
-			sprite.hframes = 3
+			sprite.hframes = int(round(sprite_texture.get_width() / float(SHEET_FRAME_W)))
 		var s := (SIZE.y + 24.0) / float(sprite_texture.get_height())
 		sprite.scale = Vector2(s, s)
 		sprite.position = Vector2(0, -(SIZE.y + 24.0) / 2.0)
@@ -210,11 +214,18 @@ func _animate(delta: float) -> void:
 	if _sprite == null or _sprite.hframes < 3:
 		return
 	var speed := absf(velocity.x)
+	# Моргание: раз в несколько секунд глаз закрывается на мгновение.
+	_blink_in -= delta
+	if _blink_in <= 0.0:
+		_blink_left = 0.14
+		_blink_in = randf_range(2.0, 4.5)
+	_blink_left -= delta
+	var blink := _blink_left > 0.0 and _sprite.hframes >= 5
 	if speed < 5.0:
 		_sprite.frame = 2
 		_sprite.position.y = -(SIZE.y + 24.0) / 2.0
 		return
 	_anim_t += delta * (9.0 if speed > patrol_speed + 5.0 else 5.0)
-	_sprite.frame = int(_anim_t) % 2
+	_sprite.frame = int(_anim_t) % 2 + (3 if blink else 0)
 	# Переваливается при ходьбе.
 	_sprite.position.y = -(SIZE.y + 24.0) / 2.0 - absf(sin(_anim_t * PI)) * 4.0

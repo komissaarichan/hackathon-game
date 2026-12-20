@@ -34,6 +34,7 @@ func _ready() -> void:
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_font_size_override("font_size", 40)
+	_title.add_theme_font_override("font", preload("res://assets/fonts/ruslan.ttf"))
 	_box.add_child(_title)
 
 	_text = Label.new()
@@ -76,6 +77,7 @@ func show_ending() -> void:
 	_dim.color = Color(0, 0, 0, 0)
 	_title.modulate.a = 0.0
 	_title.add_theme_font_size_override("font_size", 44)
+	_title.add_theme_font_override("font", preload("res://assets/fonts/ruslan.ttf"))
 	var tween := create_tween()
 	tween.tween_property(_dim, "color:a", 1.0, 2.5)
 	tween.tween_property(_title, "modulate:a", 1.0, 2.0)
@@ -105,6 +107,7 @@ func _open(mode: String, title: String, text: String) -> void:
 	_dim.color = Color(0.02, 0.01, 0.02, 0.8)
 	_title.modulate.a = 1.0
 	_title.add_theme_font_size_override("font_size", 40)
+	_title.add_theme_font_override("font", preload("res://assets/fonts/ruslan.ttf"))
 	_text.modulate = Color.WHITE
 	_title.text = title
 	_text.text = text
