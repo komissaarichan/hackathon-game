@@ -138,7 +138,7 @@ var _ending_ready := false
 var _staruha: Node2D
 var _drink: Node2D
 var _bottle: Area2D
-var _symbol: Polygon2D
+var _symbol: Sprite2D
 var _fader: ColorRect
 var _bg_layer: CanvasLayer
 var _bg: TextureRect
@@ -860,14 +860,13 @@ func _build_hut_interior() -> void:
 	_prop("table", Vector2(TABLE_X, GROUND_Y), 0.75, -7)
 
 	# Знак Нижнего мира на стене — проявится в конце.
-	_symbol = Polygon2D.new()
-	var pts := PackedVector2Array()
-	for k in 10:
-		var r := 46.0 if k % 2 == 0 else 18.0
-		var a := k * TAU / 10.0 - PI / 2.0
-		pts.append(Vector2(cos(a), sin(a)) * r)
-	_symbol.polygon = pts
+	# Знак абааһы: круг, глаз-ромб и загнутые когти. Проступает светящимся, когда Карга побеждена.
+	_symbol = Sprite2D.new()
+	_symbol.texture = _art("res://assets/props/lower_sign.png")
 	_symbol.position = SYMBOL_POS
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_symbol.material = add_mat
 	# Настенные факелы по бокам от знака — живое пламя.
 	for sx in [SYMBOL_POS.x - 150.0, SYMBOL_POS.x + 150.0]:
 		_torch(Vector2(sx, 452))
@@ -878,7 +877,7 @@ func _build_hut_interior() -> void:
 	_prop("skull", Vector2(6965, 330), 0.9, -8)
 	for hx in [6700.0, 6830.0, 7060.0]:
 		_prop("herbs", Vector2(hx, 250), 1.0, -8, false)
-	_symbol.color = Color(0.55, 0.15, 0.45, 0.0)
+	_symbol.modulate = Color(1, 1, 1, 0.0)
 	_symbol.z_index = -9
 	add_child(_symbol)
 
@@ -1111,10 +1110,12 @@ func _on_boss_died() -> void:
 	await get_tree().create_timer(1.5).timeout
 	# Знак Нижнего мира проступает на стене, путь к выходу свободен.
 	var glow := create_tween()
-	glow.tween_property(_symbol, "color:a", 0.95, 1.5)
+	glow.tween_property(_symbol, "modulate:a", 0.85, 2.0)
 	var pulse := create_tween().set_loops()
-	pulse.tween_property(_symbol, "scale", Vector2(1.12, 1.12), 0.7)
-	pulse.tween_property(_symbol, "scale", Vector2(1.0, 1.0), 0.7)
+	pulse.tween_property(_symbol, "scale", Vector2(1.08, 1.08), 1.2).set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(_symbol, "scale", Vector2(1.0, 1.0), 1.2).set_trans(Tween.TRANS_SINE)
+	var spin := create_tween().set_loops()
+	spin.tween_property(_symbol, "rotation", TAU, 40.0).as_relative()
 	_ending_ready = true
 	Inventory.message.emit("В избушке стало тихо. Пора уходить.")
 
